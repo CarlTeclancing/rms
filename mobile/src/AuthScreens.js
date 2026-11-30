@@ -5,14 +5,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const red = '#E51924';
+import tokens from '../../shared/designTokens.json';
+
+const brandColor = tokens.colors.primary;
 
 export function AuthSplash() {
   const [branded, setBranded] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setBranded(true), 450); return () => clearTimeout(timer); }, []);
   return <SafeAreaView style={s.splash}>
     <StatusBar style="dark" />
-    <View style={s.splashArt}><Image source={branded ? require('../assets/auth-brand.png') : require('../assets/auth-cart.png')} style={branded ? s.brand : s.cart} resizeMode="contain" /></View>
+    <View style={s.splashArt}><Image source={require('../assets/chopasap-logo.png')} style={s.brand} resizeMode="contain" /></View>
     {branded && <View style={s.credit}><Text style={s.by}>BY</Text><Text style={s.creator}>CRESTLANCING</Text></View>}
   </SafeAreaView>;
 }
@@ -27,14 +29,14 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
     <TextInput accessibilityLabel={label} style={s.input} value={form[key]} onChangeText={value => setForm(current => ({ ...current, [key]: value }))} keyboardType={keyboardType} autoCapitalize={key === 'email' ? 'none' : 'words'} autoCorrect={key !== 'email'} editable={!saving} />
   </View>;
   const button = (label, icon, action, primary = false, disabled = false) => <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={action} style={({ pressed }) => [s.button, primary && s.primary, pressed && { opacity: 0.75 }]}>
-    <Ionicons name={icon} size={19} color={primary ? '#fff' : red} style={s.buttonIcon} /><Text style={[s.buttonText, primary && { color: '#fff' }]}>{label}</Text>
+    <Ionicons name={icon} size={19} color={primary ? '#fff' : brandColor} style={s.buttonIcon} /><Text style={[s.buttonText, primary && { color: '#fff' }]}>{label}</Text>
   </Pressable>;
   return <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       {screen === 'welcome' ? <>
-        <Image accessibilityLabel="Chop ASAP — fresh pasta" source={require('../assets/auth-hero.png')} style={s.hero} />
+        <Image accessibilityLabel="ChopASAP" source={require('../assets/chopasap-logo.png')} style={s.hero} resizeMode="contain" />
         <View style={s.body}>
-          <Text style={s.title}>Sign up or login in{'\n'}No password required</Text>
+          <Text style={s.title}>Sign up or log in{'\n'}No password required</Text>
           <View style={s.actions}>
             {button('Continue with email', 'mail-outline', () => setScreen('email'), true)}
             {button('Continue with number', 'call-outline', () => setScreen('phone'))}
@@ -45,8 +47,8 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
           <Text style={s.terms}>By clicking search nearby or continue with email, phone number or google you agree to chop asap’s <Text accessibilityRole="link" style={s.termsLink} onPress={() => setScreen('terms')}>terms and conditions</Text></Text>
         </View>
       </> : <View style={s.form}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to sign in" disabled={saving} onPress={() => setScreen('welcome')} style={s.back}><Ionicons name="chevron-back" size={24} color={red} /></Pressable>
-        <Image source={require('../assets/auth-brand.png')} style={s.formBrand} resizeMode="contain" />
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to sign in" disabled={saving} onPress={() => setScreen('welcome')} style={s.back}><Ionicons name="chevron-back" size={24} color={brandColor} /></Pressable>
+        <Image source={require('../assets/chopasap-logo.png')} style={s.formBrand} resizeMode="contain" />
         <Text style={s.formTitle}>{screen === 'nearby' ? 'Search Nearby' : screen === 'terms' ? 'Terms and conditions' : 'Sign up or log in'}</Text>
         {screen === 'nearby' ? <>
           <Text style={s.copy}>Explore available meals. Sign in to place your order.</Text>
@@ -70,13 +72,13 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#fff' }, scroll: { flexGrow: 1, width: '100%', maxWidth: 500, alignSelf: 'center', paddingBottom: 16 },
-  hero: { width: '100%', aspectRatio: 375 / 383, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
+  hero: { width: 150, height: 150, alignSelf: 'center', marginTop: 32, marginBottom: 8 },
   body: { paddingHorizontal: 24 }, title: { color: '#050505', fontSize: 25, lineHeight: 36, fontWeight: '600', textAlign: 'center', marginTop: 16 },
-  actions: { gap: 17, marginTop: 26 }, button: { minHeight: 45, borderRadius: 12, borderWidth: 1, borderColor: red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 42, paddingVertical: 12 }, primary: { backgroundColor: red, minHeight: 48 },
-  buttonIcon: { position: 'absolute', left: 15 }, buttonText: { color: red, fontSize: 14, textAlign: 'center' }, unavailable: { fontSize: 11, color: '#777', textAlign: 'center', marginTop: 6 },
+  actions: { gap: 17, marginTop: 26 }, button: { minHeight: 45, borderRadius: 12, borderWidth: 1, borderColor: brandColor, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 42, paddingVertical: 12 }, primary: { backgroundColor: brandColor, minHeight: 48 },
+  buttonIcon: { position: 'absolute', left: 15 }, buttonText: { color: brandColor, fontSize: 14, textAlign: 'center' }, unavailable: { fontSize: 11, color: '#777', textAlign: 'center', marginTop: 6 },
   nearby: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, link: { color: '#333', fontSize: 14, textDecorationLine: 'underline' },
-  terms: { fontSize: 10, lineHeight: 15, color: '#333' }, termsLink: { color: '#1675ff', textDecorationLine: 'underline' },
-  form: { padding: 24, gap: 16 }, back: { width: 44, height: 44, justifyContent: 'center' }, formBrand: { width: 110, height: 130, alignSelf: 'center' }, formTitle: { fontSize: 26, fontWeight: '600', textAlign: 'center', color: '#111' },
+  terms: { fontSize: 10, lineHeight: 15, color: '#333' }, termsLink: { color: tokens.colors.primaryDark, textDecorationLine: 'underline' },
+  form: { padding: 24, gap: 16 }, back: { width: 44, height: 44, justifyContent: 'center' }, formBrand: { width: 130, height: 130, alignSelf: 'center' }, formTitle: { fontSize: 26, fontWeight: '600', textAlign: 'center', color: '#111' },
   copy: { fontSize: 14, lineHeight: 21, color: '#666' }, field: { gap: 8 }, label: { fontSize: 14, color: '#222', fontWeight: '500' }, input: { minHeight: 50, borderWidth: 1, borderColor: '#ddd', borderRadius: 12, paddingHorizontal: 14, color: '#111', fontSize: 16, backgroundColor: '#fff' }, meal: { gap: 8, paddingVertical: 16, borderBottomWidth: 1, borderColor: '#eee' },
-  splash: { flex: 1, backgroundColor: '#fff' }, splashArt: { position: 'absolute', top: '24%', alignSelf: 'center', width: 185, height: 218, justifyContent: 'flex-end', alignItems: 'center' }, brand: { width: 185, height: 218 }, cart: { width: 150, height: 101, marginBottom: 32 }, credit: { position: 'absolute', bottom: '9%', alignSelf: 'center', alignItems: 'center', gap: 8 }, by: { fontSize: 10, color: '#111' }, creator: { color: '#0878ff', fontSize: 20, fontWeight: '800' }
+  splash: { flex: 1, backgroundColor: '#fff' }, splashArt: { position: 'absolute', top: '24%', alignSelf: 'center', width: 185, height: 218, justifyContent: 'flex-end', alignItems: 'center' }, brand: { width: 185, height: 185 }, cart: { width: 150, height: 101, marginBottom: 32 }, credit: { position: 'absolute', bottom: '9%', alignSelf: 'center', alignItems: 'center', gap: 8 }, by: { fontSize: 10, color: '#111' }, creator: { color: '#0878ff', fontSize: 20, fontWeight: '800' }
 });

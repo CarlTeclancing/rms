@@ -3,6 +3,9 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext.jsx';
 
+import tokens from '../../../shared/designTokens.json';
+import '../components/BuyerAuth.css';
+
 const chopasapLogo = '/chopasap-logo.png';
 
 export default function Login() {
@@ -24,13 +27,13 @@ export default function Login() {
   };
 
   return (
-    <div className="grid min-h-screen place-items-center bg-[#eef8fa] px-4 py-8 text-[#151923]">
+    <div style={{ '--auth-brand': tokens.colors.primary }} className="buyer-admin-auth grid min-h-screen place-items-center bg-[#F8F9FB] px-4 py-8 text-[#171B25]">
       <div className="w-full max-w-[440px]">
         <div className="mb-6 text-center">
-          <div className="mx-auto grid h-20 w-20 place-items-center overflow-hidden rounded-xl bg-brand-200 shadow-md">
+          <div className="mx-auto grid h-20 w-20 place-items-center overflow-hidden rounded-xl bg-white shadow-md">
             <img className="h-full w-full object-cover" src={chopasapLogo} alt="ChopASAP" />
           </div>
-          <p className="mt-4 text-xl font-black uppercase tracking-normal text-brand-500">CHOP ASAP</p>
+          <p className="mt-4 text-xl font-black uppercase tracking-normal text-[var(--auth-brand)]">CHOP ASAP</p>
           <p className="mt-1 text-sm font-semibold text-[#6f7a86]">Restaurant operations console</p>
         </div>
 

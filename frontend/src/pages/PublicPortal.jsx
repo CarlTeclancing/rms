@@ -2,6 +2,8 @@ import { BuyerSkeleton } from '../components/BuyerSkeleton.jsx';
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../../../shared/orderExperience.js';
 import tokens from '../../../shared/designTokens.json';
 import '../buyer-design.css';
+import MealGreetingSlider from '../components/MealGreetingSlider.jsx';
+import BuyerFilters, { emptyMealFilters } from '../components/BuyerFilters.jsx';
 import {
   Bell,
   CalendarClock,
@@ -23,6 +25,8 @@ import {
   Phone,
   Plus,
   Search,
+  SlidersHorizontal,
+  Utensils,
   Share2,
   ShieldCheck,
   ShoppingBag,
@@ -106,7 +110,7 @@ const defaultSplashProducts = [
 const splashProductsStorageKey = 'chopasap_splash_products';
 const tabs = [
   { id: 'home', label: { en: 'Home', fr: 'Accueil' }, icon: Home },
-  { id: 'meals', label: { en: 'Meals', fr: 'Repas' }, icon: ShoppingBag },
+  { id: 'meals', label: { en: 'Meals', fr: 'Repas' }, icon: Utensils },
   { id: 'cart', label: { en: 'Cart', fr: 'Panier' }, icon: ShoppingBag },
   { id: 'orders', label: { en: 'Orders', fr: 'Commandes' }, icon: ClipboardList },
   { id: 'profile', label: { en: 'Account', fr: 'Compte' }, icon: User }
@@ -361,10 +365,10 @@ function RedButton({ children, className, ...props }) {
   return (
     <button
       className={clsx(
-        'inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-extrabold text-white shadow-sm transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60',
         className
       )}
-      style={{ backgroundColor: brandRed, boxShadow: '0 12px 24px rgba(215, 25, 32, 0.18)' }}
+      style={{ backgroundColor: brandRed, boxShadow: '0 12px 24px rgba(240, 96, 0, 0.12)' }}
       {...props}
     >
       {children}
@@ -380,15 +384,16 @@ function TabButton({ tab, active, onClick, desktop = false, language = 'en', bad
         desktop
           ? 'flex h-12 w-full items-center gap-3 rounded-2xl px-4 text-left text-sm font-extrabold transition'
           : 'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-black transition',
-        active ? (desktop ? 'text-white shadow-lg' : 'text-[#E51924]') : 'text-[#42495a] hover:text-[#E51924]'
+        active ? (desktop ? 'text-white shadow-lg' : 'text-[var(--brand)]') : 'text-[#42495a] hover:text-[var(--brand)]'
       )}
-      style={active && desktop ? { backgroundColor: brandRed, boxShadow: '0 14px 28px rgba(215, 25, 32, 0.16)' } : undefined}
+      style={active && desktop ? { backgroundColor: brandRed, boxShadow: '0 14px 28px rgba(240, 96, 0, 0.12)' } : undefined}
       onClick={onClick}
+      aria-current={active ? 'page' : undefined}
     >
       <span className="relative">
         <Icon size={desktop ? 20 : 21} fill={tab.id === 'favorites' && active ? 'currentColor' : 'none'} />
         {badge ? (
-          <span className="absolute -right-2 -top-2 grid h-4 min-w-4 animate-pulse place-items-center rounded-full bg-[#E51924] px-1 text-[10px] font-black leading-none text-white ring-2 ring-white">
+          <span className="absolute -right-2 -top-2 grid h-4 min-w-4 animate-pulse place-items-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-black leading-none text-white ring-2 ring-white">
             {badge}
           </span>
         ) : null}
@@ -402,7 +407,7 @@ function PromotionBanner({ promotion, slides, activeIndex, onPrevious, onNext, o
   if (!promotion || !slides.length) return null;
   const hasMultiple = slides.length > 1;
   return (
-    <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5" aria-label="Promotions">
+    <section className="buyer-promotion overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5" aria-label="Promotions">
       <div className="relative min-h-[146px] bg-[#fff4d7] sm:min-h-[180px]">
         <div className="grid min-h-[146px] grid-cols-[1.15fr_0.85fr] sm:min-h-[180px]">
           <div className="flex flex-col justify-center p-4 sm:p-6">
@@ -423,7 +428,7 @@ function PromotionBanner({ promotion, slides, activeIndex, onPrevious, onNext, o
               <img className="h-full min-h-[146px] w-full object-cover sm:min-h-[180px]" src={promotion.imageUrl} alt={promotion.title} />
             ) : (
               <div className="grid h-full min-h-[146px] place-items-center sm:min-h-[180px]">
-                <div className="grid h-20 w-20 place-items-center rounded-2xl bg-white/80 text-[#E51924] shadow-sm">
+                <div className="grid h-20 w-20 place-items-center rounded-2xl bg-white/80 text-[var(--brand)] shadow-sm">
                   <ShoppingBag size={42} />
                 </div>
               </div>
@@ -448,14 +453,14 @@ function PromotionBanner({ promotion, slides, activeIndex, onPrevious, onNext, o
           {slides.map((slide, index) => (
             <button
               key={slide.id}
-              className={clsx('h-2 rounded-full transition-all', index === activeIndex ? 'w-6 bg-[#E51924]' : 'w-2 bg-[#d8dee2]')}
+              className={clsx('h-2 rounded-full transition-all', index === activeIndex ? 'w-6 bg-[var(--brand)]' : 'w-2 bg-[#d8dee2]')}
               onClick={() => onSelect(index)}
               aria-label={`Show promotion ${index + 1}`}
               aria-current={index === activeIndex}
             />
           ))}
         </div>
-        <p className="text-xs font-black uppercase tracking-wide text-[#E51924]">{hasMultiple ? `${activeIndex + 1}/${slides.length}` : 'Featured'}</p>
+        <p className="text-xs font-black uppercase tracking-wide text-[var(--brand)]">{hasMultiple ? `${activeIndex + 1}/${slides.length}` : 'Featured'}</p>
       </div>
     </section>
   );
@@ -466,7 +471,7 @@ function LanguagePrompt({ open, language, onChoose }) {
   return (
     <div className="fixed inset-0 z-[95] grid place-items-center bg-[#171B25]/65 px-4 backdrop-blur-sm">
       <div className="w-full max-w-sm overflow-hidden rounded-3xl bg-white p-5 text-center shadow-2xl">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#fff1ca] text-[#E51924]">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#fff1ca] text-[var(--brand)]">
           <Languages size={28} />
         </span>
         <h2 className="mt-4 text-2xl font-black text-[#171B25]">{tr(language, 'chooseLanguage')}</h2>
@@ -479,7 +484,7 @@ function LanguagePrompt({ open, language, onChoose }) {
             <button
               key={option.id}
               type="button"
-              className={clsx('flex h-12 items-center justify-center rounded-2xl border text-sm font-black transition', language === option.id ? 'border-[#E51924] bg-[#E51924] text-white' : 'border-[#E5E7EB] bg-[#F8F9FB] text-[#171B25]')}
+              className={clsx('flex h-12 items-center justify-center rounded-2xl border text-sm font-black transition', language === option.id ? 'border-[var(--brand)] bg-[var(--brand)] text-white' : 'border-[#E5E7EB] bg-[#F8F9FB] text-[#171B25]')}
               onClick={() => onChoose(option.id)}
             >
               {option.label}
@@ -522,7 +527,7 @@ function InstallAppPrompt({ canInstall, onInstall, onDismiss }) {
         </button>
       </div>
       {canInstall ? (
-        <button className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[#E51924] text-sm font-black text-white" onClick={onInstall}>
+        <button className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[var(--brand)] text-sm font-black text-white" onClick={onInstall}>
           <Smartphone size={17} /> Add app
         </button>
       ) : null}
@@ -540,6 +545,18 @@ function CheckoutShell({ title, onBack, children }) {
           </button>
           <h2 className="text-xl font-medium tracking-normal">{title}</h2>
         </header>
+
+        {!isFocusedPage && activeTab === 'home' && <MealGreetingSlider />}
+        {!isFocusedPage && ['home', 'meals', 'favorites'].includes(activeTab) && <div className="buyer-search-sticky">
+          <div className="buyer-search">
+            <input aria-label="Search meals" placeholder="Search meals, drinks and more." value={search} onChange={event => setSearch(event.target.value)} />
+            <button aria-label="Filter meals" aria-expanded={filtersOpen} aria-controls="buyer-filter-panel" className="buyer-filter-toggle" onClick={() => setFiltersOpen(open => !open)}><SlidersHorizontal size={21} /></button>
+            {search ? <button aria-label="Clear search" onClick={() => setSearch('')}><X size={21} /></button> : <Search size={21} aria-hidden="true" />}
+          </div>
+          {hasMealFilters && <div className="buyer-applied-filters"><span>Filters applied</span><button onClick={() => { setMealFilters(emptyMealFilters); setFiltersOpen(false); }}>Clear all</button></div>}
+        </div>}
+        {filtersOpen && !isFocusedPage && ['home', 'meals', 'favorites'].includes(activeTab) && <div className="buyer-filter-container"><BuyerFilters key={JSON.stringify(mealFilters)} categories={categories} value={mealFilters} onApply={value => { setMealFilters(value); setFiltersOpen(false); }} onClear={() => setMealFilters(emptyMealFilters)} /></div>}
+
         {children}
       </div>
     </div>
@@ -583,14 +600,15 @@ function PriceRows({ subtotal, deliveryFee, serviceFee = 0, total, showService =
   );
 }
 
-function MealCard({ item, favorite, onFavorite, onOpen, onAdd }) {
+function MealCard({ item, favorite, onFavorite, onOpen, onAdd, onShare }) {
   return <article className="buyer-meal-card">
     <div className="buyer-meal-image">
       <button onClick={() => onOpen(item)} aria-label={`View ${item.name}`}><img src={item.imageUrl || fallbackImage} alt={item.name} loading="lazy" /></button>
+      <button className="buyer-meal-share" onClick={() => onShare(item)} aria-label={`Share ${item.name}`}><Share2 size={18} /></button>
       <button className="favorite" onClick={() => onFavorite(item.id)} aria-label={favorite ? 'Remove from favourites' : 'Save favourite'} aria-pressed={favorite}><Heart size={20} fill={favorite ? 'currentColor' : 'none'} /></button>
     </div>
     <div className="buyer-meal-body"><button className="text-left" onClick={() => onOpen(item)}><h3>{item.name}</h3></button><p>{item.category?.name}</p>
-      {Number(item.averageRating) > 0 && <p>? {Number(item.averageRating).toFixed(1)} ? {item.reviewCount || item._count?.reviews || ''} reviews</p>}
+      {Number(item.averageRating) > 0 && <p className="buyer-meal-rating"><Star size={13} aria-hidden="true" /> {Number(item.averageRating).toFixed(1)} ? {item.reviewCount || item._count?.reviews || 0} reviews</p>}
       {item.isAvailable === false && <p>Currently unavailable</p>}
       <div className="buyer-meal-footer"><strong>{fcfa(item.price)}</strong><button disabled={item.isAvailable === false} onClick={() => mealVariations(item).length ? onOpen(item) : onAdd(item)} aria-label={`Add ${item.name} to cart`}><Plus size={20} /></button></div>
     </div>
@@ -611,11 +629,11 @@ function FlashSalePopup({ code, open, onClose, onUse }) {
   return (
     <div className="fixed inset-0 z-[80] grid place-items-center bg-black/45 px-4">
       <div className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="relative bg-[#E51924] px-5 pb-6 pt-5 text-white">
+        <div className="relative bg-[var(--brand)] px-5 pb-6 pt-5 text-white">
           <button className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/15" onClick={onClose} aria-label="Close flash sale">
             <X size={17} />
           </button>
-          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-[#E51924]">
+          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-[var(--brand)]">
             <Percent size={30} />
           </div>
           <p className="mt-4 text-xs font-black uppercase tracking-wide text-white/80">Flash sale</p>
@@ -623,15 +641,15 @@ function FlashSalePopup({ code, open, onClose, onUse }) {
           <p className="mt-2 text-sm font-semibold text-white/85">{code.description || `Get ${code.discountPercent}% off when you redeem onsite.`}</p>
         </div>
         <div className="p-5">
-          <div className="rounded-xl border border-dashed border-[#E51924] bg-[#fff4d7] px-4 py-3 text-center">
+          <div className="rounded-xl border border-dashed border-[var(--brand)] bg-[#fff4d7] px-4 py-3 text-center">
             <p className="text-xs font-black uppercase text-[#8b5f00]">Redeem code</p>
             <p className="mt-1 text-2xl font-black tracking-[0.18em] text-[#171B25]">{code.code}</p>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <button className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#fff1ca] text-sm font-black text-[#E51924]" onClick={copyCode}>
+            <button className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#fff1ca] text-sm font-black text-[var(--brand)]" onClick={copyCode}>
               <Copy size={16} /> Copy
             </button>
-            <button className="flex h-11 items-center justify-center rounded-xl bg-[#E51924] text-sm font-black text-white" onClick={onUse}>
+            <button className="flex h-11 items-center justify-center rounded-xl bg-[var(--brand)] text-sm font-black text-white" onClick={onUse}>
               Order now
             </button>
           </div>
@@ -670,7 +688,7 @@ function NotificationPanel({ open, notifications, soundEnabled, permission, onCl
           {notifications.length ? notifications.map((item) => (
             <div key={item.id} className="mb-2 rounded-2xl border border-[#edf0f2] bg-[#F8F9FB] p-4 last:mb-0">
               <div className="flex items-start gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#fff1ca] text-[#E51924]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#fff1ca] text-[var(--brand)]">
                   <Bell size={17} />
                 </span>
                 <div className="min-w-0">
@@ -696,7 +714,7 @@ function RewardPanel({ open, rewards, onClose }) {
       <div className="ml-auto flex h-full max-w-sm flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#edf0f2] p-5">
           <div>
-            <p className="text-xs font-black uppercase tracking-wide text-[#E51924]">Rewards</p>
+            <p className="text-xs font-black uppercase tracking-wide text-[var(--brand)]">Rewards</p>
             <h2 className="text-xl font-black">Growth hub</h2>
           </div>
           <button className="grid h-9 w-9 place-items-center rounded-full bg-[#F8F9FB]" onClick={onClose} aria-label="Close rewards">
@@ -708,7 +726,7 @@ function RewardPanel({ open, rewards, onClose }) {
             <article key={item.id} className="rounded-2xl bg-[#fff8e8] p-4">
               <p className="text-sm font-black text-[#171B25]">{item.title}</p>
               <p className="mt-1 text-xs font-semibold leading-5 text-stone-600">{item.description || 'Open this reward before it expires.'}</p>
-              {item.ctaLabel ? <p className="mt-3 text-xs font-black text-[#E51924]">{item.ctaLabel}</p> : null}
+              {item.ctaLabel ? <p className="mt-3 text-xs font-black text-[var(--brand)]">{item.ctaLabel}</p> : null}
             </article>
           )) : <p className="rounded-2xl bg-[#F8F9FB] p-5 text-sm font-semibold text-stone-500">No rewards are active right now.</p>}
         </div>
@@ -752,7 +770,7 @@ function OrderReviewItem({ item, order }) {
           <button
             key={value}
             type="button"
-            className={clsx('grid h-8 w-8 place-items-center rounded-full', value <= rating ? 'bg-[#E51924] text-white' : 'bg-[#fff8e8] text-[#c6a54b]')}
+            className={clsx('grid h-8 w-8 place-items-center rounded-full', value <= rating ? 'bg-[var(--brand)] text-white' : 'bg-[#fff8e8] text-[#c6a54b]')}
             disabled={submitted}
             onClick={() => setRating(value)}
             aria-label={`Rate ${value} stars`}
@@ -762,7 +780,7 @@ function OrderReviewItem({ item, order }) {
         ))}
       </div>
       <textarea
-        className="mt-3 min-h-[70px] w-full rounded-2xl border border-[#ead9ae] bg-[#f8fbfc] px-3 py-2 text-sm font-semibold outline-none focus:border-[#E51924] disabled:opacity-60"
+        className="mt-3 min-h-[70px] w-full rounded-2xl border border-[#ead9ae] bg-[#f8fbfc] px-3 py-2 text-sm font-semibold outline-none focus:border-[var(--brand)] disabled:opacity-60"
         value={comment}
         disabled={submitted}
         onChange={(event) => setComment(event.target.value)}
@@ -790,10 +808,10 @@ function OrderTrackingPanel({ order }) {
     <section className="mt-5 rounded-3xl border border-[#e2edf0] bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-black uppercase text-[#E51924]">Live tracking</p>
+          <p className="text-xs font-black uppercase text-[var(--brand)]">Live tracking</p>
           <h3 className="mt-1 text-xl font-black text-[#171B25]">{deliveryStatusLabels[status] || status.replaceAll('_', ' ')}</h3>
         </div>
-        <div className="rounded-full bg-[#fff4f4] px-3 py-1 text-xs font-black text-[#E51924]">
+        <div className="rounded-full bg-[#fff4f4] px-3 py-1 text-xs font-black text-[var(--brand)]">
           {order.etaMinutes ? `${order.etaMinutes} min ETA` : 'ETA updating'}
         </div>
       </div>
@@ -812,17 +830,17 @@ function OrderTrackingPanel({ order }) {
           <div className="rounded-2xl bg-[#fff8e8] p-3">
             <p className="text-sm font-black text-[#171B25]">{order.driverName || 'Driver not assigned yet'}</p>
             <p className="mt-1 text-xs font-semibold text-stone-600">{order.vehicleInfo || 'Vehicle details will appear here'}</p>
-            {order.driverPhone ? <p className="mt-1 text-xs font-black text-[#E51924]">{order.driverPhone}</p> : null}
+            {order.driverPhone ? <p className="mt-1 text-xs font-black text-[var(--brand)]">{order.driverPhone}</p> : null}
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-[#edf0f2]">
-            <div className="h-full rounded-full bg-[#E51924]" style={{ width: `${progress}%` }} />
+            <div className="h-full rounded-full bg-[var(--brand)]" style={{ width: `${progress}%` }} />
           </div>
         </div>
       </div>
       <div className="mt-4 grid gap-3">
         {(events.length ? events : [{ status, title: deliveryStatusLabels[status], createdAt: order.createdAt }]).map((event, index) => (
           <div key={event.id || `${event.status}-${index}`} className="flex gap-3">
-            <span className="mt-1 h-3 w-3 shrink-0 rounded-full bg-[#E51924]" />
+            <span className="mt-1 h-3 w-3 shrink-0 rounded-full bg-[var(--brand)]" />
             <div>
               <p className="text-sm font-black text-[#171B25]">{event.title || deliveryStatusLabels[event.status] || event.status?.replaceAll('_', ' ')}</p>
               <p className="text-xs font-semibold text-stone-500">{event.createdAt ? new Date(event.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Now'}</p>
@@ -839,7 +857,7 @@ function OrderDetailView({ order, onBack }) {
   if (!order) return null;
   return (
     <div className="rounded-3xl bg-white p-5 shadow-md">
-      <button className="mb-4 inline-flex items-center gap-2 text-sm font-black text-[#E51924]" onClick={onBack}>
+      <button className="mb-4 inline-flex items-center gap-2 text-sm font-black text-[var(--brand)]" onClick={onBack}>
         <ChevronLeft size={17} /> Back to orders
       </button>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -881,7 +899,7 @@ function OrderDetailView({ order, onBack }) {
                   <p className="font-black">{item.quantity} x {item.menuItem?.name || item.name || 'Menu item'}</p>
                   {item.variationName ? <p className="mt-0.5 text-xs font-semibold text-stone-600">{item.variationName}</p> : null}
                 </div>
-                <p className="shrink-0 font-black text-[#E51924]">{currency(orderItemTotal(item))}</p>
+                <p className="shrink-0 font-black text-[var(--brand)]">{currency(orderItemTotal(item))}</p>
               </div>
               <OrderReviewItem item={item} order={order} />
             </div>
@@ -940,7 +958,7 @@ function MealDetail({
         </div>
         <div className="px-6 pb-28 pt-3">
           <div className="flex justify-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#E51924]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[var(--brand)]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#ffc15b]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#ffc15b]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#ffc15b]" />
@@ -973,15 +991,15 @@ function MealDetail({
                     key={variation.name}
                     className={clsx(
                       'flex cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm transition',
-                      selectedVariation === variation.name ? 'border-[#E51924] bg-[#fff4f4] text-[#171B25]' : 'border-[#e7edf0] bg-[#f8fbfc] text-[#717680]'
+                      selectedVariation === variation.name ? 'border-[var(--brand)] bg-[#fff4f4] text-[#171B25]' : 'border-[#e7edf0] bg-[#f8fbfc] text-[#717680]'
                     )}
                   >
                     <span className="font-bold">{variation.name}</span>
-                    <span className="flex items-center gap-2 font-black text-[#E51924]">
+                    <span className="flex items-center gap-2 font-black text-[var(--brand)]">
                       {currency(Number(variation.price ?? item.price ?? 0))}
                     </span>
                     <input
-                      className="h-4 w-4 accent-[#E51924]"
+                      className="h-4 w-4 accent-[var(--brand)]"
                       type="radio"
                       name={`meal-variation-${item.id}`}
                       checked={selectedVariation === variation.name}
@@ -1005,7 +1023,7 @@ function MealDetail({
                 </p>
               </div>
               {reviews.length > 2 ? (
-                <button className="text-xs font-black text-[#E51924]" type="button" onClick={onToggleReviews}>
+                <button className="text-xs font-black text-[var(--brand)]" type="button" onClick={onToggleReviews}>
                   {showAllReviews ? 'Show less' : 'See all reviews'}
                 </button>
               ) : null}
@@ -1042,7 +1060,7 @@ function MealDetail({
         </div>
         <div className="fixed bottom-0 left-0 right-0 z-10 bg-white px-6 py-5 sm:absolute sm:left-auto sm:right-auto sm:w-full sm:max-w-[390px]">
           <div className="grid grid-cols-[72px_1fr] gap-3">
-            <div className="flex h-10 items-center justify-between rounded-md border border-[#E51924] px-3 text-sm">
+            <div className="flex h-10 items-center justify-between rounded-md border border-[var(--brand)] px-3 text-sm">
               <button type="button" onClick={() => onQuantityChange(-1)} aria-label="Decrease quantity"><Minus size={16} /></button>
               <span>{quantity}</span>
               <button type="button" onClick={() => onQuantityChange(1)} aria-label="Increase quantity"><Plus size={16} /></button>
@@ -1059,7 +1077,7 @@ function MealDetail({
 
 function BottomNav({ activeTab, setActiveTab, language = 'en', activeOrderCount = 0, cartCount = 0 }) {
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 grid h-[72px] grid-cols-5 border-t border-[#dde7ea] bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_25px_rgba(40,50,60,0.08)] md:hidden">
+    <nav className="buyer-bottom-nav fixed bottom-0 left-0 right-0 z-40 grid h-[72px] grid-cols-5 border-t border-[#dde7ea] bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_25px_rgba(40,50,60,0.08)] md:hidden">
       {tabs.map((tab) => (
         <TabButton key={tab.id} tab={tab} active={activeTab === tab.id} onClick={() => setActiveTab(tab.id)} language={language} badge={tab.id === 'cart' ? cartCount : tab.id === 'orders' ? activeOrderCount : 0} />
       ))}
@@ -1118,7 +1136,10 @@ export default function PublicPortal() {
     }
   });
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('All Meals');
+  const [mealFilters, setMealFilters] = useState(emptyMealFilters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const headerRef = useRef(null);
+  const [headerHeight, setHeaderHeight] = useState(76);
   const [orderOpen, setOrderOpen] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState('cart');
   const [fulfillment, setFulfillment] = useState('delivery');
@@ -1152,8 +1173,8 @@ export default function PublicPortal() {
 
   const items = data?.items || [];
   const categories = [...new Set(items.map((item) => item.category?.name).filter(Boolean))];
-  const filteredItems = items.filter((item) => (categoryFilter === 'All Meals' || item.category?.name === categoryFilter) && `${item.name} ${item.category?.name || ''}`.toLowerCase().includes(search.toLowerCase()));
-  const favoriteItems = items.filter((item) => favorites.includes(item.id));
+  const filteredItems = items.filter((item) => (!mealFilters.categories.length || mealFilters.categories.includes(item.category?.name)) && (mealFilters.minPrice === '' || Number(item.price) >= Number(mealFilters.minPrice)) && (mealFilters.maxPrice === '' || Number(item.price) <= Number(mealFilters.maxPrice)) && `${item.name} ${item.category?.name || ''}`.toLowerCase().includes(search.toLowerCase()));
+  const favoriteItems = filteredItems.filter((item) => favorites.includes(item.id));
   const marketingBannerSource = [
     ...(marketing.data?.banners || []),
     ...(marketing.data?.hero ? [marketing.data.hero] : []),
@@ -1183,6 +1204,18 @@ export default function PublicPortal() {
   const visibleOrders = orderStatusFilter === 'ALL' ? activeOrders : activeOrders.filter((order) => (order.status || 'PENDING') === orderStatusFilter);
   const focusedPageTitle = activeTab === 'profile' ? tr(language, 'profile') : activeTab === 'orders' && selectedOrder ? tr(language, 'orderDetails') : '';
   const isFocusedPage = Boolean(focusedPageTitle);
+  const hasMealFilters = mealFilters.categories.length > 0 || mealFilters.minPrice !== '' || mealFilters.maxPrice !== '';
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    setFiltersOpen(false);
+  }, [activeTab]);
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const observer = new ResizeObserver(() => setHeaderHeight(header.getBoundingClientRect().height));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [customer, loading, activeTab]);
   const customerRank = rewardRank(customer?.points);
   const referralLink = customer?.referralCode ? `${window.location.origin}${window.location.pathname}?ref=${customer.referralCode}` : '';
 
@@ -1592,7 +1625,7 @@ export default function PublicPortal() {
             <p className="text-sm font-black text-[#171B25]">Ready to checkout?</p>
             <p className="mt-1 text-xs font-semibold text-[#717680]">Your cart has {cartCount + quantity} item{cartCount + quantity === 1 ? '' : 's'} waiting.</p>
             <div className="mt-3 flex gap-2">
-              <button className="flex-1 rounded-xl bg-[#E51924] px-3 py-2 text-xs font-black text-white" onClick={() => { toast.dismiss(toastItem.id); openCheckout('cart'); }}>
+              <button className="flex-1 rounded-xl bg-[var(--brand)] px-3 py-2 text-xs font-black text-white" onClick={() => { toast.dismiss(toastItem.id); openCheckout('cart'); }}>
                 Checkout cart
               </button>
               <button className="rounded-xl bg-stone-100 px-3 py-2 text-xs font-black text-stone-700" onClick={() => toast.dismiss(toastItem.id)}>
@@ -1817,17 +1850,30 @@ export default function PublicPortal() {
   const renderMeals = (list) => (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
       {list.map((item) => (
-        <MealCard key={item.id} item={item} favorite={favorites.includes(item.id)} onFavorite={toggleFavorite} onOpen={openMealDetail} onAdd={add} />
+        <MealCard key={item.id} item={item} favorite={favorites.includes(item.id)} onFavorite={toggleFavorite} onOpen={openMealDetail} onAdd={add} onShare={shareMeal} />
       ))}
     </div>
   );
 
+  const renderGroupedMeals = (list) => {
+    const groups = new Map();
+    list.forEach(item => {
+      const name = item.category?.name || 'Kitchen';
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(item);
+    });
+    return [...groups].map(([name, meals]) => <section key={name} className="mb-6">
+      <div className="mb-3 flex items-center justify-between gap-3"><h2>{name}</h2><span className="text-xs text-[#717680]">{meals.length}</span></div>
+      {renderMeals(meals)}
+    </section>);
+  };
+
   return (
-    <div style={{ '--brand': tokens.colors.primary, '--background': tokens.colors.background, '--ink': tokens.colors.text, '--muted': tokens.colors.muted, '--border': tokens.colors.border }} className="buyer-platform min-h-screen bg-[#F8F9FB] text-stone-950">
+    <div style={{ '--brand': tokens.colors.primary, '--header-height': `${headerHeight}px`, '--background': '#F8F9FB', '--ink': '#171B25', '--muted': tokens.colors.muted, '--border': '#E5E7EB' }} className="buyer-platform min-h-screen bg-[#F8F9FB] text-stone-950">
       <div className="mx-auto min-h-screen max-w-7xl bg-[#F8F9FB]">
         <LanguagePrompt open={languagePromptOpen} language={language} onChoose={chooseLanguage} />
         {showInstallPrompt ? <InstallAppPrompt canInstall={Boolean(installPrompt)} onInstall={installApp} onDismiss={dismissInstallPrompt} /> : null}
-        <header className="relative z-30 bg-[#F8F9FB]/95 px-4 pb-3 pt-4 backdrop-blur md:border-b md:border-[#E5E7EB] md:px-6">
+        <header ref={headerRef} className="buyer-header">
           {isFocusedPage ? (
             <div className="grid h-12 grid-cols-[44px_1fr_44px] items-center">
               <button
@@ -1850,36 +1896,30 @@ export default function PublicPortal() {
             <>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <img className="h-8 w-8 rounded-lg object-cover md:h-12 md:w-12" src={chopasapLogo} alt="ChopASAP" />
+                  <img className="buyer-brand-logo" src={chopasapLogo} alt="ChopASAP" />
                   <div className="min-w-0">
-                    <p className="text-xl font-black uppercase tracking-normal text-[#E51924]">CHOP ASAP</p>
-                    <p className="flex items-center gap-1 truncate text-sm font-black text-stone-950 flex">
-                      <MapPin size={15} className="text-[#E51924]" />
-                      {orderForm.deliveryAddress || 'Choose delivery location'}
+                    <p className="buyer-brand-name">CHOP ASAP</p>
+                    <p className="buyer-location">
+                      <MapPin size={15} className="text-[var(--brand)]" />
+                      <span>{orderForm.deliveryAddress || customer.address || 'Choose delivery location'}</span>
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="buyer-header-actions">
                   <button className="relative grid h-9 w-9 place-items-center rounded-full bg-[#F8F9FB] text-[#171B25] shadow-sm" onClick={() => openCheckout('cart')} aria-label="Basket">
                     <ShoppingBag size={19} />
-                    {cartCount ? <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#E51924] px-1 text-[9px] font-black text-white">{cartCount}</span> : null}
+                    {cartCount ? <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--brand)] px-1 text-[9px] font-black text-white">{cartCount}</span> : null}
                   </button>
                   <button className="relative grid h-9 w-9 place-items-center rounded-full bg-[#F8F9FB] text-[#171B25] shadow-sm" onClick={() => setNotificationPanelOpen(true)} aria-label="Notifications">
                     <Bell size={19} />
-                    {notifications.length ? <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#E51924] px-1 text-[9px] font-black text-white">{Math.min(notifications.length, 9)}</span> : null}
+                    {notifications.length ? <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--brand)] px-1 text-[9px] font-black text-white">{Math.min(notifications.length, 9)}</span> : null}
                   </button>
-                  <button className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-white text-[#171B25] shadow-sm" onClick={() => setActiveTab('profile')} aria-label="Profile">
+                  <button className="buyer-header-profile grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-white text-[#171B25] shadow-sm" onClick={() => setActiveTab('profile')} aria-label="Profile">
                     {customer?.profileImageUrl ? <img className="h-full w-full object-cover" src={customer.profileImageUrl} alt={customer.name || 'Profile'} /> : <User size={19} />}
                   </button>
                 </div>
               </div>
-              {['home', 'meals', 'favorites'].includes(activeTab) && <>
-                {activeTab === 'home' && <div className="buyer-welcome"><h1>What are you craving?</h1><p>Discover delicious meals freshly prepared for you{customer?.name ? ', ' + customer.name.split(' ')[0] : ''}.</p></div>}
-                <div className="buyer-search"><Search size={20} /><input aria-label="Search meals" placeholder="Search meals, drinks and more." value={search} onChange={event => setSearch(event.target.value)} />
-                  {search && <button aria-label="Clear search" onClick={() => setSearch('')}><X size={18} /></button>}
-                  <label className="sr-only" htmlFor="category-filter">Filter by category</label><select id="category-filter" aria-label="Filter by category" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option>All Meals</option>{categories.map(name => <option key={name}>{name}</option>)}</select>
-                </div>
-              </>}
+
             </>
           )}
         </header>
@@ -1889,7 +1929,7 @@ export default function PublicPortal() {
             <div className="mb-3 flex items-center gap-3 rounded-2xl bg-[#fff3cf] p-3">
               <img className="h-10 w-10 rounded-xl object-cover" src={chopasapLogo} alt="ChopASAP" />
               <div>
-                <p className="text-xs font-black uppercase text-[#E51924]">ChopASAP</p>
+                <p className="text-xs font-black uppercase text-[var(--brand)]">ChopASAP</p>
                 <p className="text-xs font-bold text-stone-600">Fresh meals, made for you</p>
               </div>
             </div>
@@ -1898,7 +1938,7 @@ export default function PublicPortal() {
                   <TabButton key={tab.id} tab={tab} active={activeTab === tab.id} onClick={() => tab.id === 'cart' ? openCheckout('cart') : setActiveTab(tab.id)} desktop language={language} badge={tab.id === 'cart' ? cartCount : tab.id === 'orders' ? activeOrderCount : 0} />
                 ))}
             </nav>
-            <button className="mt-4 flex h-11 w-full items-center justify-center rounded-2xl bg-[#fff1ca] text-sm font-black text-[#E51924] disabled:opacity-50" disabled={!settings.reservations} onClick={() => setReservationOpen(true)}>
+            <button className="mt-4 flex h-11 w-full items-center justify-center rounded-2xl bg-[#fff1ca] text-sm font-black text-[var(--brand)] disabled:opacity-50" disabled={!settings.reservations} onClick={() => setReservationOpen(true)}>
               <CalendarClock size={17} /> Reserve
             </button>
             {activeTab === 'support' ? null : <a className="mt-2 flex h-11 w-full items-center justify-center rounded-2xl bg-stone-50 text-sm font-black text-stone-700" href="/login">Login</a>}
@@ -1917,11 +1957,12 @@ export default function PublicPortal() {
                   onAction={handlePromotionCta}
                 />
 
-                <div className="buyer-categories" aria-label="Food categories">{['All Meals', ...categories].map(name => <button key={name} aria-pressed={categoryFilter === name} onClick={() => setCategoryFilter(name)}>{items.find(item => item.category?.name === name)?.imageUrl && <img src={items.find(item => item.category?.name === name).imageUrl} alt="" loading="lazy" />}{name}</button>)}</div>
+                <div className="buyer-categories" aria-label="Food categories">{['All Meals', ...categories].map(name => <button key={name} aria-pressed={name === 'All Meals' ? !mealFilters.categories.length : mealFilters.categories.includes(name)} onClick={() => setMealFilters(current => ({ ...current, categories: name === 'All Meals' ? [] : [name] }))}><Utensils size={18} aria-hidden="true" />{name}</button>)}</div>
+                {flashSale.data?.item && <button className="buyer-flash-banner" onClick={() => setFlashSaleOpen(true)}><Percent size={22} /><span><strong>{flashSale.data.item.title || 'Flash sale'}</strong><span>{flashSale.data.item.description || 'View this onsite offer'}</span></span></button>}
                 <section id="menu" className="mt-5">
                   <div className="mb-2 flex items-center justify-between">
-                    <h2 className="text-xl font-black tracking-normal text-[#171B25]">Today's Menu</h2>
-                    <ChevronRight size={22} className="text-[#171B25]" />
+                    <h2 className="text-xl font-black tracking-normal text-[#171B25]">Today's menu</h2>
+                    <span className="text-sm text-[#717680]">{filteredItems.length} meals</span>
                   </div>
                   <div>
                     {filteredItems.length ? renderMeals(filteredItems) : <div className="rounded-3xl bg-white p-8 text-center font-semibold text-stone-500 shadow-md">{items.length ? 'No meals match your search.' : 'No meals are available yet.'}</div>}
@@ -1962,11 +2003,11 @@ export default function PublicPortal() {
                 <h1 className="text-2xl font-black">Favourites</h1>
                 <p className="mt-1 text-sm font-semibold text-stone-600">Meals you saved for quick ordering.</p>
                 <div className="mt-5">
-                  {favoriteItems.length ? renderMeals(favoriteItems) : (
+                  {favoriteItems.length ? renderGroupedMeals(favoriteItems) : (
                     <div className="rounded-3xl bg-white p-8 text-center shadow-md">
-                      <Heart className="mx-auto text-[#E51924]" size={34} />
-                      <p className="mt-3 font-black">No favorites yet</p>
-                      <p className="mt-1 text-sm font-semibold text-stone-500">Tap a heart on any meal to save it.</p>
+                      <Heart className="mx-auto text-[var(--brand)]" size={34} />
+                      <p className="mt-3 font-black">{search || hasMealFilters ? 'No favorites match your search' : 'No favorites yet'}</p>
+                      <p className="mt-1 text-sm font-semibold text-stone-500">{search || hasMealFilters ? 'Try another category or clear your search and filters.' : 'Tap a heart on any meal to save it.'}</p>
                     </div>
                   )}
                 </div>
@@ -1977,7 +2018,7 @@ export default function PublicPortal() {
               <section>
                 <h1 className="text-2xl font-black">Meals</h1>
                 <p className="mt-1 text-sm font-semibold text-stone-600">Browse meals and add your choices to the cart.</p>
-                <div className="mt-5">{filteredItems.length ? renderMeals(filteredItems) : <div className="rounded-3xl bg-white p-8 text-center font-semibold text-stone-500 shadow-md">No meals found.</div>}</div>
+                <div className="mt-5">{filteredItems.length ? renderGroupedMeals(filteredItems) : <div className="rounded-3xl bg-white p-8 text-center font-semibold text-stone-500 shadow-md">No meals found.</div>}</div>
               </section>
             ) : null}
 
@@ -1995,7 +2036,7 @@ export default function PublicPortal() {
                       <button
                         key={status}
                         type="button"
-                        className={clsx('shrink-0 rounded-full border px-4 py-2 text-xs font-black', orderStatusFilter === status ? 'border-[#E51924] bg-[#fff4f4] text-[#E51924]' : 'border-[#E5E7EB] bg-white text-stone-600')}
+                        className={clsx('shrink-0 rounded-full border px-4 py-2 text-xs font-black', orderStatusFilter === status ? 'border-[var(--brand)] bg-[#fff4f4] text-[var(--brand)]' : 'border-[#E5E7EB] bg-white text-stone-600')}
                         onClick={() => setOrderStatusFilter(status)}
                       >
                         {status === 'ALL' ? tr(language, 'all') : orderStatusLabels[status] || status}
@@ -2006,7 +2047,7 @@ export default function PublicPortal() {
                 <div className="mt-5 rounded-xl bg-white px-3 shadow-sm">
                   {visibleOrders.length ? visibleOrders.map((order) => (
                     <button key={order.id || order.orderNo} className="flex w-full items-center gap-3 border-b border-[#E5E7EB] py-4 text-left last:border-b-0" onClick={() => setSelectedOrder(order)}>
-                      <ClipboardList size={22} className="text-[#E51924]" />
+                      <ClipboardList size={22} className="text-[var(--brand)]" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-black text-[#171B25]">{order.orderNo}</p>
                         <p className="mt-1 text-xs font-semibold text-[#8a8f98]">{order.items?.length || 0} item{(order.items?.length || 0) === 1 ? '' : 's'} • {currency(order.total)}</p>
@@ -2015,7 +2056,7 @@ export default function PublicPortal() {
                     </button>
                   )) : (
                     <div className="py-8 text-center">
-                      <ClipboardList className="mx-auto text-[#E51924]" size={34} />
+                      <ClipboardList className="mx-auto text-[var(--brand)]" size={34} />
                       <p className="mt-3 font-black">{activeOrders.length ? tr(language, 'noOrdersForStatus') : 'No orders yet'}</p>
                       <p className="mt-1 text-sm font-semibold text-[#8a8f98]">{activeOrders.length ? '' : 'Orders you place from this portal will appear here.'}</p>
                     </div>
@@ -2031,7 +2072,7 @@ export default function PublicPortal() {
                 <div className="overflow-hidden rounded-3xl bg-white shadow-md">
                   <div className="bg-[#171B25] px-5 py-6 text-white sm:px-7">
                     <div className="flex items-start gap-4">
-                      <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-[#E51924]">
+                      <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-[var(--brand)]">
                         <MessageCircle size={27} />
                       </div>
                       <div className="min-w-0">
@@ -2043,7 +2084,7 @@ export default function PublicPortal() {
                   </div>
                   <div className="grid gap-4 p-5 sm:grid-cols-3 sm:p-7">
                     <a
-                      className="rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] p-4 transition hover:border-[#E51924] hover:bg-white"
+                      className="rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] p-4 transition hover:border-[var(--brand)] hover:bg-white"
                       href={`https://wa.me/${whatsappPhone(settings.supportPhone)}?text=${encodeURIComponent('Hello ChopASAP, I need support with my order.')}`}
                       target="_blank"
                       rel="noreferrer"
@@ -2054,14 +2095,14 @@ export default function PublicPortal() {
                       <h2 className="mt-4 font-black">WhatsApp support</h2>
                       <p className="mt-1 text-sm font-semibold leading-5 text-stone-600">Chat directly with the restaurant team.</p>
                     </a>
-                    <a className="rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] p-4 transition hover:border-[#E51924] hover:bg-white" href={`tel:${settings.supportPhone}`}>
-                      <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#fff1ca] text-[#E51924]">
+                    <a className="rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] p-4 transition hover:border-[var(--brand)] hover:bg-white" href={`tel:${settings.supportPhone}`}>
+                      <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#fff1ca] text-[var(--brand)]">
                         <Phone size={22} />
                       </span>
                       <h2 className="mt-4 font-black">Call support</h2>
                       <p className="mt-1 text-sm font-semibold leading-5 text-stone-600">{settings.supportPhone}</p>
                     </a>
-                    <button className="rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] p-4 text-left transition hover:border-[#E51924] hover:bg-white disabled:opacity-60" disabled={!settings.reservations} onClick={() => setReservationOpen(true)}>
+                    <button className="rounded-2xl border border-[#E5E7EB] bg-[#F8F9FB] p-4 text-left transition hover:border-[var(--brand)] hover:bg-white disabled:opacity-60" disabled={!settings.reservations} onClick={() => setReservationOpen(true)}>
                       <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#F8F9FB] text-[#171B25]">
                         <CalendarClock size={22} />
                       </span>
@@ -2074,10 +2115,10 @@ export default function PublicPortal() {
                 <div className="mt-5 rounded-3xl bg-white p-5 shadow-md sm:p-7">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <p className="text-xs font-black uppercase tracking-wide text-[#E51924]">Help center</p>
+                      <p className="text-xs font-black uppercase tracking-wide text-[var(--brand)]">Help center</p>
                       <h2 className="mt-1 text-xl font-black">Frequently asked questions</h2>
                     </div>
-                    <div className="hidden h-12 w-12 place-items-center rounded-2xl bg-[#fff1ca] text-[#E51924] sm:grid">
+                    <div className="hidden h-12 w-12 place-items-center rounded-2xl bg-[#fff1ca] text-[var(--brand)] sm:grid">
                       <Info size={23} />
                     </div>
                   </div>
@@ -2104,7 +2145,7 @@ export default function PublicPortal() {
                         ) : (
                           <div className="grid h-full w-full place-items-center text-white"><User size={34} /></div>
                         )}
-                        <label className="absolute bottom-1 right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white text-[#E51924] shadow-md">
+                        <label className="absolute bottom-1 right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white text-[var(--brand)] shadow-md">
                           <Camera size={16} />
                           <input className="hidden" type="file" accept="image/*" disabled={avatarUploading} onChange={(event) => uploadCustomerAvatar(event.target.files?.[0])} />
                         </label>
@@ -2135,7 +2176,7 @@ export default function PublicPortal() {
                     })}
                   </div>
                   <div className="border-t border-[#edf0f2] px-5 pb-5 sm:px-7 sm:pb-7">
-                    <div className="rounded-2xl bg-[#171B25] p-4 text-white">
+                    <div className="rounded-2xl bg-[#400070] p-4 text-white">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <p className="text-xs font-black uppercase text-white/55">{tr(language, 'currentRank')}</p>
@@ -2158,7 +2199,7 @@ export default function PublicPortal() {
                         <button
                           key={tab.id}
                           type="button"
-                          className={clsx('flex min-h-12 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black transition', profileTab === tab.id ? 'bg-white text-[#E51924] shadow-sm' : 'text-stone-600')}
+                          className={clsx('flex min-h-12 items-center justify-center gap-2 rounded-2xl px-3 text-sm font-black transition', profileTab === tab.id ? 'bg-white text-[var(--brand)] shadow-sm' : 'text-stone-600')}
                           onClick={() => setProfileTab(tab.id)}
                         >
                           <Icon size={17} /> {tab.label}
@@ -2171,11 +2212,11 @@ export default function PublicPortal() {
                     <div className="p-5 sm:p-7">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                          <p className="text-xs font-black uppercase tracking-wide text-[#E51924]">{tr(language, 'referralRewards')}</p>
+                          <p className="text-xs font-black uppercase tracking-wide text-[var(--brand)]">{tr(language, 'referralRewards')}</p>
                           <h2 className="mt-1 text-xl font-black">{tr(language, 'inviteFriends')}</h2>
                           <p className="mt-1 text-sm font-semibold text-stone-500">{tr(language, 'referralHelp')}</p>
                         </div>
-                        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#fff1ca] text-[#E51924]">
+                        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#fff1ca] text-[var(--brand)]">
                           <Gift size={23} />
                         </span>
                       </div>
@@ -2187,7 +2228,7 @@ export default function PublicPortal() {
                         </div>
                         <button
                           type="button"
-                          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#E51924] px-5 text-sm font-black text-white disabled:opacity-60"
+                          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 text-sm font-black text-white disabled:opacity-60"
                           onClick={shareReferral}
                           disabled={!referralLink}
                         >
@@ -2208,7 +2249,7 @@ export default function PublicPortal() {
                               <button
                                 key={option.id}
                                 type="button"
-                                className={clsx('h-10 rounded-xl px-4 text-xs font-black', language === option.id ? 'bg-[#E51924] text-white' : 'bg-white text-stone-600')}
+                                className={clsx('h-10 rounded-xl px-4 text-xs font-black', language === option.id ? 'bg-[var(--brand)] text-white' : 'bg-white text-stone-600')}
                                 onClick={() => chooseLanguage(option.id)}
                               >
                                 {option.label}
@@ -2245,7 +2286,7 @@ export default function PublicPortal() {
                         </label>
                       </div>
                       <div className="flex flex-col gap-3 sm:flex-row">
-                        <button className="flex h-11 items-center justify-center rounded-xl bg-[#E51924] px-4 text-sm font-black text-white disabled:opacity-60" disabled={customerSaving || avatarUploading}>
+                        <button className="flex h-11 items-center justify-center rounded-xl bg-[var(--brand)] px-4 text-sm font-black text-white disabled:opacity-60" disabled={customerSaving || avatarUploading}>
                           {customerSaving ? tr(language, 'saving') : avatarUploading ? tr(language, 'uploading') : tr(language, 'saveProfile')}
                         </button>
                         <button
@@ -2272,7 +2313,7 @@ export default function PublicPortal() {
           {!isFocusedPage ? <aside className="hidden self-start rounded-3xl bg-white p-4 shadow-md lg:block">
             <div className="flex items-center justify-between">
               <h2 className="font-black">Basket</h2>
-              <span className="rounded-full bg-[#fff1ca] px-3 py-1 text-xs font-black text-[#E51924]">{cartCount} items</span>
+              <span className="rounded-full bg-[#fff1ca] px-3 py-1 text-xs font-black text-[var(--brand)]">{cartCount} items</span>
             </div>
             <div className="mt-4 space-y-3">
               {cart.length ? cart.slice(0, 3).map((item) => (
@@ -2281,14 +2322,14 @@ export default function PublicPortal() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-black">{item.name}</p>
                     {item.variationName ? <p className="truncate text-xs font-bold text-stone-600">{item.variationName}</p> : null}
-                    <p className="text-sm font-black text-[#E51924]">{currency(item.price * item.quantity)}</p>
+                    <p className="text-sm font-black text-[var(--brand)]">{currency(item.price * item.quantity)}</p>
                   </div>
                 </div>
               )) : <p className="rounded-2xl bg-stone-50 p-4 text-sm font-semibold text-stone-600">Your basket is empty.</p>}
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-4 text-lg font-black">
               <span>Total</span>
-              <span className="text-[#E51924]">{currency(grandTotal)}</span>
+              <span className="text-[var(--brand)]">{currency(grandTotal)}</span>
             </div>
             <RedButton className="mt-4 w-full" disabled={!settings.publicOrdering} onClick={() => openCheckout('cart')}>Checkout</RedButton>
           </aside> : null}
@@ -2330,7 +2371,7 @@ export default function PublicPortal() {
 
       {customer && (marketing.data?.floatingRewards || []).length ? (
         <button
-          className="fixed bottom-24 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-[#E51924] text-white shadow-[0_18px_35px_rgba(215,25,32,0.28)] md:bottom-8 md:right-8"
+          className="fixed bottom-24 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-[var(--brand)] text-white shadow-[0_18px_35px_rgba(240, 96, 0, 0.12)] md:bottom-8 md:right-8"
           onClick={() => setRewardPanelOpen(true)}
           aria-label="Open rewards"
         >
@@ -2424,7 +2465,7 @@ export default function PublicPortal() {
                 <label className="flex w-full items-start gap-4 border-b border-[#edf0f2] px-6 py-4 text-left">
                   <MapPin className="mt-1 shrink-0 text-black" size={27} fill="currentColor" />
                   <span className="min-w-0 flex-1">
-                    <span className="mb-1 block text-xs font-black uppercase text-[#E51924]">
+                    <span className="mb-1 block text-xs font-black uppercase text-[var(--brand)]">
                       {fulfillment === 'delivery' ? 'Delivery address' : 'Reserve onsite'}
                     </span>
                     {fulfillment === 'delivery' ? (
@@ -2448,7 +2489,7 @@ export default function PublicPortal() {
                 {fulfillment === 'delivery' ? <label className="flex w-full items-start gap-4 border-b border-[#edf0f2] px-6 py-4">
                   <User className="mt-1 shrink-0 text-black" size={24} fill="currentColor" />
                   <span className="min-w-0 flex-1">
-                    <span className="mb-1 block text-xs font-black uppercase text-[#E51924]">Your name</span>
+                    <span className="mb-1 block text-xs font-black uppercase text-[var(--brand)]">Your name</span>
                     <input
                       className="min-w-0 flex-1 bg-transparent text-[16px] font-medium outline-none placeholder:text-[#9aa4ad]"
                       placeholder="Example: Amina N."
@@ -2463,7 +2504,7 @@ export default function PublicPortal() {
                 {fulfillment === 'delivery' ? <label className="flex w-full items-start gap-4 px-6 py-4">
                   <Phone className="mt-1 shrink-0 text-black" size={24} />
                   <span className="min-w-0 flex-1">
-                    <span className="mb-1 block text-xs font-black uppercase text-[#E51924]">Phone number</span>
+                    <span className="mb-1 block text-xs font-black uppercase text-[var(--brand)]">Phone number</span>
                     <input
                       className="min-w-0 flex-1 bg-transparent text-[16px] font-medium outline-none placeholder:text-[#9aa4ad]"
                       placeholder="Example: 671286999"
@@ -2481,14 +2522,14 @@ export default function PublicPortal() {
               <div className="mt-4 bg-white px-6 py-5">
                 <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#edf0f2] bg-[#F8F9FB] p-4">
                   <input
-                    className="mt-1 h-4 w-4 accent-[#E51924]"
+                    className="mt-1 h-4 w-4 accent-[var(--brand)]"
                     type="checkbox"
                     checked={orderForm.isGift}
                     onChange={(event) => setOrderForm({ ...orderForm, isGift: event.target.checked })}
                   />
                   <span className="min-w-0">
                     <span className="flex items-center gap-2 text-sm font-black text-[#171B25]">
-                      <Gift size={17} className="text-[#E51924]" /> Order this meal for someone else
+                      <Gift size={17} className="text-[var(--brand)]" /> Order this meal for someone else
                     </span>
                     <span className="mt-1 block text-sm font-semibold text-[#717680]">Add their name and phone so the restaurant knows who should receive or collect the meal.</span>
                   </span>
@@ -2496,7 +2537,7 @@ export default function PublicPortal() {
                 {orderForm.isGift ? (
                   <div className="mt-4 grid gap-3">
                     <label className="block">
-                      <span className="text-xs font-black uppercase text-[#E51924]">Loved one's name</span>
+                      <span className="text-xs font-black uppercase text-[var(--brand)]">Loved one's name</span>
                       <input
                         className="input mt-1"
                         placeholder="Example: Nelly"
@@ -2507,7 +2548,7 @@ export default function PublicPortal() {
                       />
                     </label>
                     <label className="block">
-                      <span className="text-xs font-black uppercase text-[#E51924]">Loved one's phone</span>
+                      <span className="text-xs font-black uppercase text-[var(--brand)]">Loved one's phone</span>
                       <input
                         className="input mt-1"
                         type="tel"
@@ -2521,7 +2562,7 @@ export default function PublicPortal() {
                     </label>
                     {fulfillment === 'delivery' ? (
                       <label className="block">
-                        <span className="text-xs font-black uppercase text-[#E51924]">Loved one's delivery address</span>
+                        <span className="text-xs font-black uppercase text-[var(--brand)]">Loved one's delivery address</span>
                         <input
                           className="input mt-1"
                           placeholder="Where should we deliver their meal?"
@@ -2614,7 +2655,7 @@ export default function PublicPortal() {
               <label className="label">Promotion image</label>
               <div className="mt-1 grid gap-3 sm:grid-cols-[96px_1fr]">
                 <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#fff1ca]">
-                  {promotionForm.imageUrl ? <img className="h-full w-full object-cover" src={promotionForm.imageUrl} alt="Promotion preview" /> : <ShoppingBag className="text-[#E51924]" size={24} />}
+                  {promotionForm.imageUrl ? <img className="h-full w-full object-cover" src={promotionForm.imageUrl} alt="Promotion preview" /> : <ShoppingBag className="text-[var(--brand)]" size={24} />}
                 </div>
                 <label className="flex min-h-24 cursor-pointer flex-col justify-center rounded-xl border border-dashed border-[#E5E7EB] bg-white px-4 text-sm font-semibold text-[#6f7a86]">
                   <span className="font-black text-[#171B25]">{promotionImageUploading ? promotionUploadStatus : promotionForm.imageUrl ? 'Image uploaded' : 'Upload image'}</span>
@@ -2622,7 +2663,7 @@ export default function PublicPortal() {
                   <input className="hidden" type="file" accept="image/*" disabled={promotionImageUploading} onChange={(e) => uploadPromotionImage(e.target.files?.[0])} />
                   {promotionImageUploading || promotionUploadStatus ? (
                     <span className="mt-3 block h-2 overflow-hidden rounded-full bg-stone-100">
-                      <span className="block h-full rounded-full bg-[#E51924] transition-all" style={{ width: `${promotionUploadProgress}%` }} />
+                      <span className="block h-full rounded-full bg-[var(--brand)] transition-all" style={{ width: `${promotionUploadProgress}%` }} />
                     </span>
                   ) : null}
                 </label>

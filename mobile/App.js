@@ -1,5 +1,6 @@
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../shared/orderExperience';
 import tokens from '../shared/designTokens.json';
+import mealGreetings from '../shared/mealGreetings.json';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
@@ -929,6 +930,42 @@ function DriverDashboard({ agent, requests, code, refreshing, savingId, driverPh
   );
 }
 
+function MealGreetingSlider() {
+  const [index, setIndex] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(true);
+  const transition = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(value => {
+      if (mounted) setReduceMotion(value);
+    }).catch(() => {});
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => { mounted = false; subscription.remove(); };
+  }, []);
+  useEffect(() => {
+    transition.setValue(1);
+    if (reduceMotion) return;
+    const timer = setInterval(() => {
+      Animated.timing(transition, { toValue: 0, duration: 220, useNativeDriver: true }).start(({ finished }) => {
+        if (!finished) return;
+        setIndex(current => (current + 1) % mealGreetings.length);
+        Animated.timing(transition, { toValue: 1, duration: 320, useNativeDriver: true }).start();
+      });
+    }, 4000);
+    return () => { clearInterval(timer); transition.stopAnimation(); };
+  }, [reduceMotion, transition]);
+  return (
+    <View style={styles.welcome}>
+      <Animated.View style={{ opacity: transition, transform: [{ translateY: transition.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
+        <Text style={styles.greetingTitle}>{mealGreetings[index].text}</Text>
+      </Animated.View>
+      <View style={styles.greetingDots} accessible={false} importantForAccessibility="no-hide-descendants">
+        {mealGreetings.map((greeting, position) => <View key={greeting.language} style={[styles.greetingDot, position === index && styles.greetingDotActive]} />)}
+      </View>
+    </View>
+  );
+}
+
 export default function App() {
   const [fontsLoaded, fontError] = useFonts(appFonts);
   if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Image source={require('./assets/auth-cart.png')} style={{ width: 150, height: 101 }} /></View>;
@@ -1750,23 +1787,11 @@ function AppContent() {
             </View>
           </View>
 
-          {tab === 'home' && <View style={styles.welcome}><Text style={styles.pageTitle}>What are you craving?</Text></View>}
-          {['home', 'meals', 'favorites'].includes(tab) ? (
-            <View style={styles.searchBox}>
-              <TextInput style={styles.searchInput} placeholder="Search meals, drinks and more." placeholderTextColor="#9aa4ad" value={search} onChangeText={setSearch} />
-              <Pressable accessibilityLabel="Filter meals" style={styles.quantityAction} onPress={toggleFilters}><Ionicons name="options-outline" size={21} color={brandRed} /></Pressable>              
-              {search ? <Pressable accessibilityLabel="Clear search" style={{ width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }} onPress={() => setSearch('')}><Ionicons name="close" size={20} color={tokens.colors.muted} /></Pressable> : <Ionicons name="search" size={21} color={tokens.colors.muted} />}
-            </View>
-          ) : null}
-          {hasAppliedFilters && ( <View style={styles.appliedFilterRow}>
-              <Text style={styles.filterHint}> Filters applied </Text>
-              <Pressable onPress={clearAllFilters}><Text style={styles.filterClearText}>Clear all</Text></Pressable>
-            </View>
-          )}
-
           <ScrollView
             style={styles.content}
-            contentContainerStyle={styles.contentBody}
+            contentContainerStyle={{ paddingBottom: 100 }}
+            stickyHeaderIndices={['home', 'meals', 'favorites'].includes(tab) ? [1] : []}
+            keyboardShouldPersistTaps="handled"
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshApp} colors={[brandRed]} tintColor={brandRed} />}
             scrollEventThrottle={200}
             onScroll={({ nativeEvent }) => {
@@ -1778,6 +1803,23 @@ function AppContent() {
             }}
           >
 
+          <View>{tab === 'home' && <MealGreetingSlider />}</View>
+          <View style={styles.stickySearch}>
+          {['home', 'meals', 'favorites'].includes(tab) ? (
+            <View style={styles.searchBox}>
+              <TextInput style={styles.searchInput} placeholder="Search meals, drinks and more." placeholderTextColor="#9aa4ad" value={search} onChangeText={setSearch} />
+              <Pressable accessibilityLabel="Filter meals" style={styles.quantityAction} onPress={toggleFilters}><Ionicons name="options-outline" size={21} color={brandRed} /></Pressable>
+              {search ? <Pressable accessibilityLabel="Clear search" style={{ width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }} onPress={() => setSearch('')}><Ionicons name="close" size={20} color={tokens.colors.muted} /></Pressable> : <Ionicons name="search" size={21} color={tokens.colors.muted} />}
+            </View>
+          ) : null}
+          {hasAppliedFilters && ( <View style={styles.appliedFilterRow}>
+              <Text style={styles.filterHint}> Filters applied </Text>
+              <Pressable onPress={clearAllFilters}><Text style={styles.filterClearText}>Clear all</Text></Pressable>
+            </View>
+          )}
+
+          </View>
+          <View style={{ padding: 16 }}>
             {filtersOpen && ( <View style={styles.filterPanel}>
             {/* CATEGORY FILTER */}
             <View style={styles.filterSection}>
@@ -1857,6 +1899,7 @@ function AppContent() {
             {tab === 'favorites' ? <MealsView title={t(language, 'favorites')} items={favoriteItems} favorites={favorites} onOpen={setSelectedMeal} onFavorite={toggleFavorite} onShare={shareMeal} language={language} /> : null}
             {tab === 'orders' ? <OrdersView orders={orders} activeOrders={activeOrders} language={language} statusFilter={orderStatusFilter} onFilter={setOrderStatusFilter} onOpen={setSelectedOrder} /> : null}
             {tab === 'support' ? <SupportView settings={settings} language={language} onReserve={() => setReservationOpen(true)} onPromote={() => setPromotionOpen(true)} /> : null}
+          </View>
           </ScrollView>
 
           <BottomTabs tab={checkoutOpen ? 'cart' : profileOpen ? 'account' : tab} cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)} setTab={(id) => { if (id === 'cart') { setCheckoutStep('cart'); setCheckoutOpen(true); } else if (id === 'account') setProfileOpen(true); else setTab(id); }} language={language} activeOrderCount={activeOrderCount} pulse={activeOrderPulse} />
@@ -2878,7 +2921,12 @@ function BottomTabs({ tab, setTab, language, activeOrderCount = 0, cartCount = 0
 const styles = StyleSheet.create({
   cartItemNew: { padding: 16, gap: 12, borderBottomWidth: 1, borderBottomColor: tokens.colors.border, backgroundColor: '#fff' },
   quantityAction: { width: 44, height: 44, borderRadius: 12, backgroundColor: tokens.colors.background, alignItems: 'center', justifyContent: 'center' },
-  welcome: { paddingHorizontal: 16, paddingBottom: 10, gap: 2 },
+  welcome: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
+  greetingTitle: { fontSize: 26, fontWeight: '600', color: '#171B25', textAlign: 'center' },
+  greetingDots: { flexDirection: 'row', justifyContent: 'center', gap: 5 },
+  greetingDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#D5D9DF' },
+  greetingDotActive: { width: 16, backgroundColor: brandRed },
+  stickySearch: { backgroundColor: '#F8F9FB', paddingVertical: 8 },
   categoryRail: { gap: 8, paddingVertical: 16 },
   categoryChip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: tokens.colors.border, backgroundColor: '#fff' },
   categoryChipActive: { borderColor: tokens.colors.primary, backgroundColor: '#fff5f5' },

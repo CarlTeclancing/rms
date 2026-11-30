@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chopasap-app-v2';
+const CACHE_NAME = 'chopasap-app-v3';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/chopasap-logo.png'];
 
 self.addEventListener('install', (event) => {
