@@ -1,11 +1,14 @@
 import { Text, TextInput } from './Typography';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import tokens from '../../shared/designTokens.json';
+import AuthMealBackdrop from './AuthMealBackdrop';
+import GuestMeals from './GuestMeals';
+import terms from '../../shared/customerTerms.json';
 
 const brandColor = tokens.colors.primary;
 
@@ -22,6 +25,11 @@ export function AuthSplash() {
 export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverMode, items = [] }) {
   const [screen, setScreen] = useState('welcome');
   const [query, setQuery] = useState('');
+  const [termsReturn, setTermsReturn] = useState('welcome');
+  const scrollRef = useRef(null);
+  const scrollToTop = () => requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
+  useEffect(() => { scrollToTop(); }, [screen]);
+  const openTerms = () => { setTermsReturn(screen); setScreen('terms'); };
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
   const valid = form.name.trim().length >= 2 && form.phone.replace(/\D/g, '').length >= 6 && (screen !== 'email' || emailValid);
   const field = (key, label, keyboardType = 'default') => <View style={s.field} key={key}>
@@ -32,9 +40,9 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
     <Ionicons name={icon} size={19} color={primary ? '#fff' : brandColor} style={s.buttonIcon} /><Text style={[s.buttonText, primary && { color: '#fff' }]}>{label}</Text>
   </Pressable>;
   return <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scrollRef} contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       {screen === 'welcome' ? <>
-        <Image accessibilityLabel="ChopASAP" source={require('../assets/chopasap-logo.png')} style={s.hero} resizeMode="contain" />
+        <AuthMealBackdrop items={items} />
         <View style={s.body}>
           <Text style={s.title}>Sign up or log in{'\n'}No password required</Text>
           <View style={s.actions}>
@@ -44,19 +52,18 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
           </View>
           <Text style={s.unavailable}>Google sign-in coming soon</Text>
           <Pressable accessibilityRole="button" onPress={() => setScreen('nearby')} style={s.nearby}><Text style={s.link}>Search Nearby</Text></Pressable>
-          <Text style={s.terms}>By clicking search nearby or continue with email, phone number or google you agree to chop asap’s <Text accessibilityRole="link" style={s.termsLink} onPress={() => setScreen('terms')}>terms and conditions</Text></Text>
+          <Text style={s.terms}>By using ChopASAP, you agree to our <Text accessibilityRole="link" style={s.termsLink} onPress={openTerms}>terms and conditions</Text>.</Text>
         </View>
       </> : <View style={s.form}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to sign in" disabled={saving} onPress={() => setScreen('welcome')} style={s.back}><Ionicons name="chevron-back" size={24} color={brandColor} /></Pressable>
-        <Image source={require('../assets/chopasap-logo.png')} style={s.formBrand} resizeMode="contain" />
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={saving} onPress={() => setScreen(screen === 'terms' ? termsReturn : 'welcome')} style={s.back}><Ionicons name="chevron-back" size={24} color={brandColor} /></Pressable>
+        {['email', 'phone'].includes(screen) ? <AuthMealBackdrop items={items} compact /> : <Image source={require('../assets/chopasap-logo.png')} style={s.formBrand} resizeMode="contain" />}
         <Text style={s.formTitle}>{screen === 'nearby' ? 'Search Nearby' : screen === 'terms' ? 'Terms and conditions' : 'Sign up or log in'}</Text>
-        {screen === 'nearby' ? <>
-          <Text style={s.copy}>Explore available meals. Sign in to place your order.</Text>
-          <TextInput accessibilityLabel="Search meals" placeholder="Search meals" style={s.input} value={query} onChangeText={setQuery} />
-          {items.filter(item => item.name.toLowerCase().includes(query.toLowerCase())).map(item => <View style={s.meal} key={item.id}><Text style={s.label}>{item.name}</Text><Text>{Number(item.price || 0).toLocaleString()} XAF</Text></View>)}
-          {!items.filter(item => item.name.toLowerCase().includes(query.toLowerCase())).length && <Text style={s.copy}>No meals found. Try another search or check back soon.</Text>}
-        </> : screen === 'terms' ? <Text style={s.copy}>Terms and conditions have not been published in the app yet. Please contact ChopASAP for the current terms before placing an order.</Text> : <>
+        {screen === 'nearby' ? <GuestMeals items={items} query={query} onQuery={setQuery} onLogin={() => setScreen('phone')} onNavigate={scrollToTop} /> : screen === 'terms' ? <View style={{ gap: 20 }}>
+          <Text style={s.copy}>Last updated: {terms.updated}</Text><Text style={s.copy}>{terms.introduction}</Text>
+          {terms.sections.map(section => <View key={section.title} style={{ gap: 8 }}><Text accessibilityRole="header" style={s.termsHeading}>{section.title}</Text><Text style={s.copy}>{section.body}</Text></View>)}
+        </View> : <>
           <Text style={s.copy}>No password required. Enter your details to continue.</Text>
+          <Text style={s.terms}>By continuing, you agree to our <Text accessibilityRole="link" style={s.termsLink} onPress={openTerms}>terms and conditions</Text>.</Text>
           {screen === 'email' && field('email', 'Email', 'email-address')}
           {field('name', 'Name')}
           {field('phone', 'Phone number', 'phone-pad')}
@@ -77,7 +84,8 @@ const s = StyleSheet.create({
   actions: { gap: 17, marginTop: 26 }, button: { minHeight: 45, borderRadius: 12, borderWidth: 1, borderColor: brandColor, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 42, paddingVertical: 12 }, primary: { backgroundColor: brandColor, minHeight: 48 },
   buttonIcon: { position: 'absolute', left: 15 }, buttonText: { color: brandColor, fontSize: 14, textAlign: 'center' }, unavailable: { fontSize: 11, color: '#777', textAlign: 'center', marginTop: 6 },
   nearby: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, link: { color: '#333', fontSize: 14, textDecorationLine: 'underline' },
-  terms: { fontSize: 10, lineHeight: 15, color: '#333' }, termsLink: { color: tokens.colors.primaryDark, textDecorationLine: 'underline' },
+  termsHeading: { fontSize: 17, fontWeight: '600', color: '#171B25' },
+  terms: { fontSize: 12, lineHeight: 18, color: '#333' }, termsLink: { color: tokens.colors.primaryDark, textDecorationLine: 'underline' },
   form: { padding: 24, gap: 16 }, back: { width: 44, height: 44, justifyContent: 'center' }, formBrand: { width: 130, height: 130, alignSelf: 'center' }, formTitle: { fontSize: 26, fontWeight: '600', textAlign: 'center', color: '#111' },
   copy: { fontSize: 14, lineHeight: 21, color: '#666' }, field: { gap: 8 }, label: { fontSize: 14, color: '#222', fontWeight: '500' }, input: { minHeight: 50, borderWidth: 1, borderColor: '#ddd', borderRadius: 12, paddingHorizontal: 14, color: '#111', fontSize: 16, backgroundColor: '#fff' }, meal: { gap: 8, paddingVertical: 16, borderBottomWidth: 1, borderColor: '#eee' },
   splash: { flex: 1, backgroundColor: '#fff' }, splashArt: { position: 'absolute', top: '24%', alignSelf: 'center', width: 185, height: 218, justifyContent: 'flex-end', alignItems: 'center' }, brand: { width: 185, height: 185 }, cart: { width: 150, height: 101, marginBottom: 32 }, credit: { position: 'absolute', bottom: '9%', alignSelf: 'center', alignItems: 'center', gap: 8 }, by: { fontSize: 10, color: '#111' }, creator: { color: '#0878ff', fontSize: 20, fontWeight: '800' }
