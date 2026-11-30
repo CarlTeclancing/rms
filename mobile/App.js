@@ -447,7 +447,7 @@ function MealDetail({ item, visible, customer, settings, language, onClose, onAd
 
   if (!item) return null;
   const price = mealPrice(item, variation);
-  const visibleReviews = showAllReviews ? reviews : reviews.slice(0, 2);
+  const visibleReviews = showAllReviews ? reviews : [];
   const averageRating = reviews.length
     ? (reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length).toFixed(1)
     : item.averageRating || 0;
@@ -459,6 +459,9 @@ function MealDetail({ item, visible, customer, settings, language, onClose, onAd
           <Image source={imageSource(item.imageUrl, fallbackImage)} style={styles.detailImage} />
           <Pressable style={[styles.detailIcon, styles.detailShare]} onPress={() => onShare(item)}>
             <Ionicons name="share-social-outline" size={22} color="#07142a" />
+          </Pressable>
+          <Pressable style={[styles.detailIcon, styles.detailFavorite]}  accessibilityLabel="Toggle favourite"  onPress={() => onFavorite(item.id)}>
+            <Ionicons  name={favorite ? 'heart' : 'heart-outline'} size={22}  color={favorite ? brandRed : '#07142a'}  />
           </Pressable>
           <Pressable style={styles.detailIcon} onPress={onClose}>
             <Ionicons name="close" size={24} color="#07142a" />
@@ -490,36 +493,104 @@ function MealDetail({ item, visible, customer, settings, language, onClose, onAd
                 ))}
               </View>
             ) : null}
-            <Pressable style={styles.secondaryButton} accessibilityLabel="Toggle favourite" onPress={() => onFavorite(item.id)}><Ionicons name={favorite ? 'heart' : 'heart-outline'} size={20} color={brandRed} /><Text style={styles.secondaryButtonText}>{favorite ? 'Saved to favourites' : 'Save to favourites'}</Text></Pressable>
-            <Field label="Special preparation instructions" value={note} onChangeText={setNote} multiline maxLength={500} placeholder="Less pepper, no onions?" />
-            {relatedItems.length > 0 && <View style={styles.section}><Text style={styles.sectionTitle}>Related meals</Text>{relatedItems.map(meal => <Pressable key={meal.id} style={styles.accountLink} onPress={() => onOpenRelated(meal)}><Text style={styles.cardTitle}>{meal.name}</Text><Text style={styles.mealPrice}>{fcfa(meal.price)}</Text></Pressable>)}</View>}
+            {/* <Pressable style={styles.secondaryButton} accessibilityLabel="Toggle favourite" onPress={() => onFavorite(item.id)}><Ionicons name={favorite ? 'heart' : 'heart-outline'} size={20} color={brandRed} /><Text style={styles.secondaryButtonText}>{favorite ? 'Saved to favourites' : 'Save to favourites'}</Text></Pressable> */}
+            <View style={styles.specialInstructionsField}>
+              <Text style={styles.fieldLabel}>Special preparation instructions</Text>
+              <TextInput
+                style={styles.specialInstructionsInput}
+                value={note}
+                onChangeText={setNote}
+                multiline
+                maxLength={500}
+                placeholder="Less pepper, no onions?"
+                placeholderTextColor="#9aa4ad"
+              />
+            </View>
+            
+            {relatedItems.length > 0 && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Related meals</Text>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.relatedMealRail}
+                >
+                  {relatedItems.map((meal) => (
+                    <Pressable
+                      key={meal.id}
+                      style={styles.relatedMealCard}
+                      onPress={() => onOpenRelated(meal)}
+                    >
+                    <Image
+                      source={imageSource(meal.imageUrl, fallbackImage)}
+                      style={styles.relatedMealImage}
+                      resizeMode="cover"
+                    />
+
+                    <Text style={styles.relatedMealName} numberOfLines={2}>
+                      {meal.name}
+                    </Text>
+
+                    <Text style={styles.relatedMealPrice}>
+                      {fcfa(meal.price)}
+                    </Text>
+                    </Pressable>
+                  ))}
+                  </ScrollView>
+              </View>
+            )}
+
             <View style={styles.reviewSection}>
               <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionTitle}>{t(language, 'mealReviews')}</Text>
-                <Text style={styles.reviewScore}>{averageRating ? `${averageRating} ★` : 'No ratings'}</Text>
+                <Text style={styles.sectionTitle}>  {t(language, 'mealReviews')} ({reviews.length}) </Text>
+                <Text style={styles.reviewScore}>
+                  {averageRating ? `${averageRating} ★` : 'No ratings'}
+                </Text>
               </View>
-              {visibleReviews.length ? visibleReviews.map((review) => (
-                <View key={review.id || `${review.customerName}-${review.createdAt}`} style={styles.reviewCard}>
-                  <View style={styles.sectionHeaderRow}>
-                    <Text style={styles.cardTitle}>{review.customerName}</Text>
-                    <Text style={styles.reviewStars}>{'★'.repeat(Number(review.rating || 0))}</Text>
-                  </View>
-                  {review.comment ? <Text style={styles.cardCopy}>{review.comment}</Text> : null}
-                </View>
-              )) : <Text style={styles.cardCopy}>{t(language, 'noReviewsYet')}</Text>}
-              {reviews.length > 2 ? (
-                <Pressable style={styles.linkButton} onPress={() => setShowAllReviews((current) => !current)}>
-                  <Text style={styles.linkButtonText}>{showAllReviews ? 'Show fewer reviews' : 'See all reviews'}</Text>
-                </Pressable>
-              ) : null}
+              {reviews.length > 0 ? (
+                <>
+                  <Pressable  style={styles.seeReviewsButton} onPress={() => setShowAllReviews((current) => !current)}  >
+                    <Text style={styles.seeReviewsButtonText}>
+                      {showAllReviews ? 'Hide reviews' : 'See reviews'}
+                    </Text>
+                    <Ionicons
+                      name={showAllReviews ? 'chevron-up' : 'chevron-down'}
+                      size={18}
+                      color={brandRed}
+                    />
+                  </Pressable>
+
+                  {visibleReviews.map((review) => (
+                    <View  key={review.id || `${review.customerName}-${review.createdAt}`}  style={styles.reviewCard}  >
+                      <View style={styles.sectionHeaderRow}>
+                        <Text style={styles.cardTitle}>{review.customerName}</Text>
+                        <Text style={styles.reviewStars}>
+                          {'★'.repeat(Number(review.rating || 0))}
+                        </Text>
+                      </View>
+                  
+                      {review.comment ? (
+                        <Text style={styles.cardCopy}>{review.comment}</Text>
+                      ) : null}
+                    </View>
+                  ))}
+                </>
+              ) : (
+                <Text style={styles.cardCopy}>{t(language, 'noReviewsYet')}</Text>
+              )}
             </View>
           </View>
         </ScrollView>
         <View style={styles.detailFooter}>
-          <View style={styles.qtyBox}>
-            <Pressable style={styles.quantityAction} onPress={() => setQuantity(Math.max(1, quantity - 1))}><Ionicons name="remove" size={18} /></Pressable>
+         <View style={styles.qtyBox}>
+            <Pressable  style={styles.qtyControl}  onPress={() => setQuantity(Math.max(1, quantity - 1))} >
+              <Ionicons name="remove" size={18} />
+            </Pressable>
             <Text style={styles.qtyText}>{quantity}</Text>
-            <Pressable onPress={() => setQuantity(Math.min(99, quantity + 1))}><Ionicons name="add" size={18} /></Pressable>
+            <Pressable style={styles.qtyControl} onPress={() => setQuantity(Math.min(99, quantity + 1))} >
+              <Ionicons name="add" size={18} />
+            </Pressable>
           </View>
           <Pressable style={[styles.primaryButton, styles.detailAddButton]} disabled={item.isAvailable === false} onPress={() => onAdd(item, quantity, variation, note)}>
             <Text style={styles.primaryButtonText}>{t('en', 'addToCart')} {formatMoney(price * quantity)}</Text>
@@ -897,8 +968,15 @@ function AppContent() {
   const [activeOrders, setActiveOrders] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Filters currently selected by the user in the dropdown
+  const [draftCategories, setDraftCategories] = useState([]);
+  const [draftMinPrice, setDraftMinPrice] = useState('');
+  const [draftMaxPrice, setDraftMaxPrice] = useState('');
+  // Filters that have been applied to the menu
+  const [appliedCategories, setAppliedCategories] = useState([]);
+  const [appliedMinPrice, setAppliedMinPrice] = useState('');
+  const [appliedMaxPrice, setAppliedMaxPrice] = useState('');
   const [cart, setCart] = useState([]);
   const [selectedMeal, setSelectedMeal] = useState(null);
   const [recentMealIds, setRecentMealIds] = useState([]);
@@ -929,7 +1007,70 @@ function AppContent() {
   const driverCodeRef = useRef('');
   const driverAgentRef = useRef(null);
 
-  const filteredItems = useMemo(() => items.filter((item) => (categoryFilter === 'all' || item.category?.name === categoryFilter) && `${item.name} ${item.category?.name || ''}`.toLowerCase().includes(search.toLowerCase())), [items, search, categoryFilter]);
+  const priceBounds = useMemo(() => {
+    const prices = items
+      .map(item => Number(item.price)) .filter(price => Number.isFinite(price));
+    return {
+      min: prices.length ? Math.min(...prices) : 0, max: prices.length ? Math.max(...prices) : 0,
+    };
+  }, [items]);
+  const filteredItems = useMemo(() => {
+  const minPrice = appliedMinPrice.trim() === '' ? null : Number(appliedMinPrice);
+  const maxPrice = appliedMaxPrice.trim() === '' ? null : Number(appliedMaxPrice);
+  return items.filter(item => {
+    const itemPrice = Number(item.price);
+    const matchesCategory = appliedCategories.length === 0 || appliedCategories.includes(item.category?.name);
+    const matchesMinPrice = minPrice === null || itemPrice >= minPrice;
+    const matchesMaxPrice = maxPrice === null || itemPrice <= maxPrice;
+    const matchesSearch = `${item.name} ${item.category?.name || ''}`   .toLowerCase()   .includes(search.toLowerCase());
+    return (
+      matchesCategory &&
+      matchesMinPrice &&
+      matchesMaxPrice &&
+      matchesSearch
+    );
+  });
+  }, [
+    items,
+    search,
+    appliedCategories,
+    appliedMinPrice,
+    appliedMaxPrice,
+  ]);
+  const hasAppliedFilters = appliedCategories.length > 0 || appliedMinPrice !== '' || appliedMaxPrice !== '';
+  const toggleDraftCategory = (categoryName) => { setDraftCategories(current => current.includes(categoryName) ? current.filter(name => name !== categoryName) : [...current, categoryName] ); };
+  const toggleFilters = () => {
+    if (!filtersOpen) {
+      // Restore the last applied filters when opening the dropdown
+      setDraftCategories(appliedCategories);
+      setDraftMinPrice(appliedMinPrice);
+      setDraftMaxPrice(appliedMaxPrice);
+    }
+    setFiltersOpen(current => !current);
+  };
+  const applyFilters = () => { const min = draftMinPrice.trim() === '' ? null : Number(draftMinPrice); const max = draftMaxPrice.trim() === '' ? null : Number(draftMaxPrice);
+    if ( min !== null && max !== null && min > max ) {
+      Alert.alert(
+        'Invalid price range',
+        'The minimum price cannot be greater than the maximum price.'
+      );
+      return;
+    } 
+    setAppliedCategories(draftCategories);
+    setAppliedMinPrice(draftMinPrice);
+    setAppliedMaxPrice(draftMaxPrice);
+    setFiltersOpen(false);
+  };
+
+  const clearAllFilters = () => {
+    setDraftCategories([]);
+    setDraftMinPrice('');
+    setDraftMaxPrice('');
+    setAppliedCategories([]);
+    setAppliedMinPrice('');
+    setAppliedMaxPrice('');
+    setFiltersOpen(false);
+  };
   const favoriteItems = useMemo(() => items.filter((item) => favorites.includes(item.id)), [items, favorites]);
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const deliveryFee = fulfillment === 'delivery' ? Number(settings.deliveryFee || 0) : 0;
@@ -1036,9 +1177,15 @@ function AppContent() {
         AsyncStorage.getItem(flashSaleDismissedKey),
         AsyncStorage.getItem(appModeKey),
         AsyncStorage.getItem(driverCodeKey),
+        AsyncStorage.getItem(driverPhotoKey),
         AsyncStorage.getItem(splashProductsKey),
         Linking.getInitialURL()
       ]);
+
+      const initialUrlParams = initialUrl
+      ? Linking.parse(initialUrl).queryParams || {}
+      : {};
+
       const nextLanguage = savedLanguage || 'en';
       setLanguage(nextLanguage);
       setLanguagePrompt(!savedLanguage);
@@ -1069,7 +1216,7 @@ function AppContent() {
           .then((freshCustomer) => loadOrders(freshCustomer?.id || parsed.id))
           .catch(() => loadOrders(parsed.id));
       } else {
-        const params = Linking.parse(initialUrl || '').queryParams || {};
+        const params = initialUrlParams;
         setCustomerForm((current) => ({ ...current, referralCode: params.ref || '' }));
       }
 
@@ -1095,14 +1242,15 @@ function AppContent() {
       if (flashSaleData.item?.id && dismissedFlashSale !== flashSaleData.item.id) {
         setFlashSaleOpen(true);
       }
-      const mealId = Linking.parse(initialUrl || '').queryParams?.meal;
+      const mealId = initialUrlParams.meal;
       if (mealId) {
         const sharedMeal = (menuData.items || []).find((item) => item.id === mealId);
         if (sharedMeal) setSelectedMeal(sharedMeal);
       }
     } catch (error) {
-      setMenuError('We could not load the menu. Check your connection and try again.');
-    } finally {
+        console.error('App bootstrap failed:', error);
+        setMenuError('We could not load the menu. Check your connection and try again.');
+  } finally {
       setLoading(false);
     }
   };
@@ -1595,27 +1743,27 @@ function AppContent() {
             </View>
             <View style={styles.headerActions}>
               <Pressable accessibilityLabel="Notifications" style={styles.headerIconButton} onPress={() => setNotificationsOpen(true)}><Ionicons name="notifications-outline" size={21} color={tokens.colors.text} />{orders.flatMap(order => order.notifications || []).filter(notification => !readNotificationIds.includes(notification.id)).length > 0 && <Text style={styles.cartBadge}>{orders.flatMap(order => order.notifications || []).filter(notification => !readNotificationIds.includes(notification.id)).length}</Text>}</Pressable>
-              <Pressable style={styles.headerIconButton} onPress={() => {
-                setCheckoutStep('cart');
-                setCheckoutOpen(true);
-              }}>
+              <Pressable style={styles.headerIconButton} onPress={() => { setCheckoutStep('cart'); setCheckoutOpen(true); }}>
                 <Ionicons name="bag-outline" size={21} color="#171B25" />
                 {cart.length ? <Text style={styles.cartBadge}>{cart.reduce((sum, item) => sum + item.quantity, 0)}</Text> : null}
               </Pressable>
-
             </View>
           </View>
 
-          {tab === 'home' && <View style={styles.welcome}><Text style={styles.pageTitle}>What are you craving?</Text><Text style={styles.cardCopy}>Discover delicious meals freshly prepared for you.</Text></View>}
+          {tab === 'home' && <View style={styles.welcome}><Text style={styles.pageTitle}>What are you craving?</Text></View>}
           {['home', 'meals', 'favorites'].includes(tab) ? (
             <View style={styles.searchBox}>
               <TextInput style={styles.searchInput} placeholder="Search meals, drinks and more." placeholderTextColor="#9aa4ad" value={search} onChangeText={setSearch} />
-              <Pressable accessibilityLabel="Filter meals" style={styles.quantityAction} onPress={() => setFiltersOpen(current => !current)}><Ionicons name="options-outline" size={21} color={brandRed} /></Pressable>
+              <Pressable accessibilityLabel="Filter meals" style={styles.quantityAction} onPress={toggleFilters}><Ionicons name="options-outline" size={21} color={brandRed} /></Pressable>              
               {search ? <Pressable accessibilityLabel="Clear search" style={{ width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }} onPress={() => setSearch('')}><Ionicons name="close" size={20} color={tokens.colors.muted} /></Pressable> : <Ionicons name="search" size={21} color={tokens.colors.muted} />}
             </View>
           ) : null}
+          {hasAppliedFilters && ( <View style={styles.appliedFilterRow}>
+              <Text style={styles.filterHint}> Filters applied </Text>
+              <Pressable onPress={clearAllFilters}><Text style={styles.filterClearText}>Clear all</Text></Pressable>
+            </View>
+          )}
 
-          {filtersOpen && <ScrollView horizontal style={{ maxHeight: 64 }} contentContainerStyle={styles.categoryRail}>{['all', ...menuCategories.map(category => category.name)].map(name => <Pressable key={name} style={[styles.categoryChip, categoryFilter === name && styles.categoryChipActive]} onPress={() => { setCategoryFilter(name); setFiltersOpen(false); }}><Text style={styles.cardCopy}>{name === 'all' ? 'All Meals' : name}</Text></Pressable>)}</ScrollView>}
           <ScrollView
             style={styles.content}
             contentContainerStyle={styles.contentBody}
@@ -1629,12 +1777,57 @@ function AppContent() {
               }
             }}
           >
+
+            {filtersOpen && ( <View style={styles.filterPanel}>
+            {/* CATEGORY FILTER */}
+            <View style={styles.filterSection}>
+              <Text style={styles.filterSectionTitle}>Category</Text>
+              <Text style={styles.filterHint}> Select one or more categories. </Text>
+
+              <View style={styles.filterCategoryList}>
+                {menuCategories.map(category => { const selected = draftCategories.includes(category.name);
+                 return (
+                    <Pressable key={category.id || category.name} style={[ styles.categoryChip,   selected && styles.categoryChipActive, ]} onPress={() => toggleDraftCategory(category.name)} accessibilityState={{ selected }} >
+                      <Ionicons name={selected ? 'checkbox' : 'square-outline'} size={18} color={selected ? brandRed : tokens.colors.muted} />
+                      <Text style={styles.cardCopy}>{category.name}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+            {/* PRICE RANGE FILTER */}
+            <View style={styles.filterSection}>
+              <Text style={styles.filterSectionTitle}>Price range</Text>
+              <Text style={styles.filterHint}> Enter the minimum and maximum price.</Text>
+              <View style={styles.filterPriceRow}>
+                <View style={styles.filterPriceField}>
+                  <Text style={styles.filterHint}>Minimum price</Text>
+                  <TextInput style={styles.filterPriceInput} value={draftMinPrice} onChangeText={setDraftMinPrice} placeholder={String(priceBounds.min)} keyboardType="numeric" placeholderTextColor="#9aa4ad" />
+                </View>
+                <View style={styles.filterPriceField}>
+                  <Text style={styles.filterHint}>Maximum price</Text>
+                  <TextInput style={styles.filterPriceInput} value={draftMaxPrice} onChangeText={setDraftMaxPrice} placeholder={String(priceBounds.max)} keyboardType="numeric" placeholderTextColor="#9aa4ad" />
+                </View>
+              </View>
+            </View>
+            {/* FILTER ACTIONS */}
+            <View style={styles.filterActions}>
+              <Pressable style={styles.filterClearButton} onPress={clearAllFilters} >
+                <Text style={styles.filterClearText}>Clear all</Text>
+              </Pressable>
+              <Pressable style={styles.primaryButton} onPress={applyFilters}>
+                <Text style={styles.primaryButtonText}>Apply filters</Text>
+              </Pressable>
+            </View>
+
+            </View>
+            )}
+
             {menuError ? <View style={styles.card}><Text style={styles.cardCopy}>{menuError}</Text><Pressable style={styles.secondaryButton} onPress={refreshApp}><Text style={styles.secondaryButtonText}>Retry</Text></Pressable></View> : null}
             {tab === 'home' ? (
               <HomeView
                 items={filteredItems}
                 menuCategories={menuCategories}
-                categoryFilter={categoryFilter} onFilter={setCategoryFilter}
                 categoryLimit={homeCategoryLimit}
                 favorites={favorites}
                 promotions={promotions}
@@ -1857,18 +2050,16 @@ function groupMealsByCategory(items, categories = []) {
   }, seededGroups);
 }
 
-function HomeView({ items, menuCategories, categoryFilter, onFilter, favorites, promotions, marketing, flashSale, language, onOpen, onFavorite, onShare, onFlashSale, onCampaignAction }) {
-  const selectedCategory = categoryFilter;
-  const setSelectedCategory = onFilter;
-  const categories = groupMealsByCategory(items, menuCategories);
-  const visibleItems = selectedCategory === 'all' ? items : items.filter(item => item.category?.name === selectedCategory);
+function HomeView({ items, menuCategories, favorites, promotions, marketing, flashSale, language, onOpen, onFavorite, onShare, onFlashSale, onCampaignAction }) {
+ const visibleItems = items;
   const campaigns = [...(marketing?.banners || []), ...(marketing?.hero ? [marketing.hero] : []), ...(marketing?.items || []).filter(item => customerFacingMarketingTypes.includes(item.type))].filter((item,index,all) => item?.id && all.findIndex(other => other.id === item.id) === index);
   const slides = [...campaigns, ...promotions];
   return <View>
     {slides.length > 0 && <PromotionCarousel slides={slides} onAction={onCampaignAction} />}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRail}>
-      {['all', ...categories.map(category => category.name)].map(name => <Pressable key={name} style={[styles.categoryChip, selectedCategory === name && styles.categoryChipActive]} accessibilityState={{ selected: selectedCategory === name }} onPress={() => setSelectedCategory(name)}><Ionicons name="restaurant-outline" size={18} color={selectedCategory === name ? brandRed : tokens.colors.muted} /><Text style={styles.cardCopy}>{name === 'all' ? 'All Meals' : name}</Text></Pressable>)}
-    </ScrollView>
+      {['all', ...menuCategories.map(category => category.name)].map(name => ( <View key={name} style={styles.categoryChip}><Ionicons name="restaurant-outline" size={18} color={tokens.colors.muted} /><Text style={styles.cardCopy}> {name === 'all' ? 'All Meals' : name}</Text></View>
+      ))}
+    </ScrollView> 
     {flashSale && <Pressable style={styles.flashBanner} onPress={onFlashSale}><Ionicons name="pricetag-outline" size={22} color={brandRed} /><View style={{ flex: 1 }}><Text style={styles.cardTitle}>{flashSale.title}</Text><Text style={styles.cardCopy}>{flashSale.description || 'View this onsite offer'}</Text></View></Pressable>}
     <View style={styles.sectionHeaderRow}><Text style={styles.pageTitle}>Today's menu</Text><Text style={styles.cardCopy}>{visibleItems.length} meals</Text></View>
     <View style={styles.mealGrid}>{visibleItems.map(item => <MealCard key={item.id} item={item} favorite={favorites.includes(item.id)} onOpen={onOpen} onFavorite={onFavorite} onShare={onShare} />)}</View>
@@ -2282,7 +2473,6 @@ function SupportView({ settings, language, onReserve, onPromote }) {
 function ProfileView({ customer, customerForm, setCustomerForm, language, chooseLanguage, profileTab, setProfileTab, rank, orders, referralLink, saving, onShareReferral, onPickAvatar, onUpdateProfile, onSwitchAccount, onNavigate }) {
   return (
     <View>
-      <View style={styles.accountLinks}>{[['favorites','heart-outline','Favourites'],['support','headset-outline','Contact support'],['orders','receipt-outline','Order history'],['notifications','notifications-outline','Notifications']].map(([id,icon,label]) => <Pressable key={id} style={styles.accountLink} onPress={() => onNavigate(id)}><Ionicons name={icon} size={20} color={brandRed} /><Text style={styles.cardTitle}>{label}</Text><Ionicons name="chevron-forward" size={18} color={tokens.colors.muted} /></Pressable>)}</View>
       <View style={styles.profileHeader}>
         <Pressable onPress={onPickAvatar}>
           {customer.profileImageUrl ? <Image source={imageSource(customer.profileImageUrl)} style={styles.avatar} /> : <View style={styles.avatarFallback}><Ionicons name="person" size={34} color="#fff" /></View>}
@@ -2307,6 +2497,7 @@ function ProfileView({ customer, customerForm, setCustomerForm, language, choose
         <Text style={styles.rankLabel}>{rank.title}</Text>
         <Text style={styles.rankCopy}>{rank.next}</Text>
       </View>
+      <View style={styles.accountLinks}>{[['favorites','heart-outline','Favourites'],['support','headset-outline','Contact support'],['orders','receipt-outline','Order history'],['notifications','notifications-outline','Notifications']].map(([id,icon,label]) => <Pressable key={id} style={styles.accountLink} onPress={() => onNavigate(id)}><Ionicons name={icon} size={20} color={brandRed} /><Text style={styles.cardTitle}>{label}</Text><Ionicons name="chevron-forward" size={18} color={tokens.colors.muted} /></Pressable>)}</View>
       <View style={styles.segment}>
         <Pressable style={[styles.segmentButton, profileTab === 'referral' && styles.segmentActive]} onPress={() => setProfileTab('referral')}>
           <Text style={[styles.segmentText, profileTab === 'referral' && styles.segmentTextActive]}>{t(language, 'shareReferral')}</Text>
@@ -2687,12 +2878,46 @@ function BottomTabs({ tab, setTab, language, activeOrderCount = 0, cartCount = 0
 const styles = StyleSheet.create({
   cartItemNew: { padding: 16, gap: 12, borderBottomWidth: 1, borderBottomColor: tokens.colors.border, backgroundColor: '#fff' },
   quantityAction: { width: 44, height: 44, borderRadius: 12, backgroundColor: tokens.colors.background, alignItems: 'center', justifyContent: 'center' },
-  welcome: { paddingHorizontal: 16, paddingBottom: 16, gap: 4 },
+  welcome: { paddingHorizontal: 16, paddingBottom: 10, gap: 2 },
   categoryRail: { gap: 8, paddingVertical: 16 },
   categoryChip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: tokens.colors.border, backgroundColor: '#fff' },
   categoryChipActive: { borderColor: tokens.colors.primary, backgroundColor: '#fff5f5' },
   accountLinks: { gap: 12, marginBottom: 16 },
   accountLink: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 56, padding: 16, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: tokens.colors.border },
+  relatedMealRail: {
+    gap: 12,
+    paddingVertical: 10,
+    paddingRight: 16,
+  },
+  relatedMealCard: {
+  width: 115,
+  padding: 0,
+  borderRadius: 12,
+  backgroundColor: '#fff',
+  borderWidth: 1,
+  borderColor: '#D1D5DB',
+  marginBottom: 10,
+  overflow: 'hidden',
+  },
+  relatedMealImage: {
+  width: '100%',
+  height: 85,
+  },
+  relatedMealName: {
+  fontSize: 12,
+  fontWeight: '600',
+  color: tokens.colors.text,
+  marginHorizontal: 8,
+  marginTop: 8,
+  marginBottom: 4,
+  },
+  relatedMealPrice: {
+  fontSize: 12,
+  fontWeight: '700',
+  color: brandRed,
+  marginHorizontal: 8,
+  marginBottom: 10,
+  },
   safe: { flex: 1, backgroundColor: '#F8F9FB', paddingTop: 0 },
   appSafe: { flex: 1, backgroundColor: '#F8F9FB' },
   loader: { flex: 1, backgroundColor: '#fff8ef' },
@@ -2757,6 +2982,8 @@ const styles = StyleSheet.create({
   stepCard: { padding: 24, gap: 18, backgroundColor: '#fdfdfd' },
   optionalText: { color: '#5f6770', fontSize: 13, lineHeight: 20, marginTop: 0, marginBottom: 10, fontWeight: '700' },
   formBody: { flex: 1, justifyContent: 'space-between', padding: 24, gap: 16 },
+  specialInstructionsField: { marginTop: 18, },
+  specialInstructionsInput: {  marginTop: 8,  minHeight: 90, borderWidth: 1,  borderColor: '#E5E7EB', borderRadius: 12,  backgroundColor: '#fff',  padding: 12, fontSize: 14, color: '#171B25' , textAlignVertical: 'top',},
   field: { borderWidth: 1, borderColor: '#e4e7eb', backgroundColor: '#f8fbfc', borderRadius: 18, padding: 16 },
   fieldLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   fieldIcon: { marginTop: 2 },
@@ -2844,6 +3071,85 @@ const styles = StyleSheet.create({
   profileButtonImage: { width: '100%', height: '100%' },
   cartButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   cartBadge: { position: 'absolute', top: -4, right: -2, backgroundColor: brandRed, color: '#fff', borderRadius: 9, overflow: 'hidden', minWidth: 18, textAlign: 'center', fontSize: 12, fontWeight: '600' },
+  filterPanel: {
+  marginHorizontal: 16,
+  marginTop: 10,
+  marginBottom: 8,
+  padding: 16,
+  backgroundColor: '#fff',
+  borderWidth: 1,
+  borderColor: '#E5E7EB',
+  borderRadius: 12,
+  gap: 20,
+},
+
+filterSection: {
+  gap: 8,
+},
+
+filterSectionTitle: {
+  fontSize: 15,
+  fontWeight: '600',
+  color: '#171B25',
+},
+
+filterHint: {
+  fontSize: 12,
+  color: tokens.colors.muted,
+},
+
+filterCategoryList: {
+  flexDirection: 'row',
+  flexWrap: 'wrap',
+  gap: 8,
+},
+
+filterPriceRow: {
+  flexDirection: 'row',
+  gap: 12,
+},
+
+filterPriceField: {
+  flex: 1,
+  gap: 6,
+},
+
+filterPriceInput: {
+  height: 44,
+  borderWidth: 1,
+  borderColor: '#E5E7EB',
+  borderRadius: 10,
+  paddingHorizontal: 12,
+  color: '#171B25',
+  backgroundColor: '#fff',
+},
+
+filterActions: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
+},
+
+filterClearButton: {
+  paddingVertical: 12,
+  paddingHorizontal: 8,
+},
+
+filterClearText: {
+  color: brandRed,
+  fontSize: 14,
+  fontWeight: '600',
+},
+
+appliedFilterRow: {
+  marginHorizontal: 16,
+  marginTop: 8,
+  marginBottom: 4,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+},
   searchBox: { marginHorizontal: 16, height: 48, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12, backgroundColor: '#fff', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' },
   searchInput: { flex: 1, fontWeight: '600', color: '#171B25' },
   content: { flex: 1 },
@@ -2900,6 +3206,7 @@ const styles = StyleSheet.create({
   detailImage: { width: '100%', height: 300 },
   detailIcon: { position: 'absolute', top: 18, right: 18, width: 42, height: 42, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   detailShare: { left: 18, right: 'auto' },
+  detailFavorite: { left: 70, right: 'auto' },
   detailBody: { padding: 22 },
   detailTitle: { fontSize: 24, fontWeight: '600', color: '#171B25' },
   detailPrice: { marginTop: 8, fontSize: 18, color: brandRed, fontWeight: '600' },
@@ -2920,30 +3227,34 @@ const styles = StyleSheet.create({
   optionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   optionText: { fontWeight: '700', color: '#717680' },
   detailFooter: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#edf0f2', flexDirection: 'row', gap: 8 },
+  qtyControl: { width: 26, height: 32, alignItems: 'center', justifyContent: 'center'},
+  qtyText: { minWidth: 18, textAlign: 'center', fontWeight: '600', color: '#171B25'},
   qtyBox: { width: 76, height: 46, borderWidth: 1, borderColor: brandRed, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6 },
   qtyText: { fontWeight: '600', color: '#171B25' },
   orderCard: { backgroundColor: '#fff', borderRadius: 18, padding: 16, marginBottom: 12 },
   orderCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   orderNo: { fontWeight: '600', color: '#171B25' },
   orderMeta: { marginTop: 5, color: '#737373', fontWeight: '700' },
+  seeReviewsButton: {  minHeight: 44,  borderWidth: 1,  borderColor: '#E5E7EB',  borderRadius: 12,  paddingHorizontal: 14,  flexDirection: 'row',  alignItems: 'center',  justifyContent: 'space-between',},
+  seeReviewsButtonText: {  color: brandRed,  fontWeight: '600',  fontSize: 14,},
   status: { marginTop: 8, color: '#0b8f4f', fontWeight: '600' },
   supportCard: { backgroundColor: '#fff', borderRadius: 24, padding: 22, alignItems: 'center', gap: 10 },
   supportTitle: { fontSize: 18, fontWeight: '600', color: '#171B25' },
   supportText: { color: '#737373', fontWeight: '600' },
-  profileHeader: { backgroundColor: '#171B25', borderRadius: 24, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  profileHeader: { backgroundColor: '#400070', borderRadius: 24, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 76, height: 76, borderRadius: 22 },
   avatarFallback: { width: 76, height: 76, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   avatarEditBadge: { position: 'absolute', right: -5, bottom: -5, width: 28, height: 28, borderRadius: 14, backgroundColor: brandRed, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#171B25' },
   avatarUploadButton: { alignSelf: 'flex-start', marginTop: 8, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 10, paddingVertical: 7 },
   avatarUploadText: { color: '#fff', fontSize: 12, fontWeight: '600' },
-  profileNameBox: { flex: 1 },
+  profileNameBox: { flex: 1,},
   profileName: { color: '#fff', fontWeight: '600', fontSize: 22 },
   profilePhone: { color: 'rgba(255,255,255,0.7)', fontWeight: '600', marginTop: 4 },
   statsRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   statPill: { flex: 1, alignItems: 'center', backgroundColor: '#fff', borderRadius: 18, padding: 12 },
   statValue: { marginTop: 5, fontSize: 22, fontWeight: '600', color: '#171B25' },
   statLabel: { fontSize: 12, color: '#737373', fontWeight: '600', textTransform: 'uppercase' },
-  rankCard: { marginTop: 12, backgroundColor: '#171B25', borderRadius: 18, padding: 14 },
+  rankCard: { marginTop: 12, backgroundColor: '#400070', borderRadius: 18, padding: 14 },
   rankLabel: { color: '#fff', fontWeight: '600' },
   rankCopy: { color: 'rgba(255,255,255,0.68)', marginTop: 4, fontWeight: '700' },
   segment: { flexDirection: 'row', backgroundColor: '#edf0f2', borderRadius: 18, padding: 4, marginTop: 14, gap: 4 },
