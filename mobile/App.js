@@ -1,5 +1,6 @@
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../shared/orderExperience';
 import { loyaltyQuote, loyaltyRules } from '../shared/loyalty';
+import { displayedPopularityCount, mealPopularitySections } from '../shared/mealPopularity';
 import tokens from '../shared/designTokens.json';
 import mealGreetings from '../shared/mealGreetings.json';
 import { Ionicons } from '@expo/vector-icons';
@@ -2385,43 +2386,62 @@ function HomeView({ items, popularItems, menuCategories, favorites, promotions, 
         )}<Text style={styles.cardCopy}> {name === 'all' ? 'All Meals' : name}</Text></View>
       ))}
     </ScrollView> 
-    <PopularMealSections items={popularItems || items} onOpen={onOpen} />
     {flashSale && <Pressable style={styles.flashBanner} onPress={onFlashSale}><Ionicons name="pricetag-outline" size={22} color={brandRed} /><View style={{ flex: 1 }}><Text style={styles.cardTitle}>{flashSale.title}</Text><Text style={styles.cardCopy}>{flashSale.description || 'View this onsite offer'}</Text></View></Pressable>}
     <View style={styles.sectionHeaderRow}><Text style={styles.pageTitle}>Today's menu</Text><Text style={styles.cardCopy}>{visibleItems.length} meals</Text></View>
     <View style={styles.mealGrid}>{visibleItems.map(item => <MealCard key={item.id} item={item} favorite={favorites.includes(item.id)} onOpen={onOpen} onFavorite={onFavorite} onShare={onShare} />)}</View>
     {!visibleItems.length && <Text style={styles.emptyText}>No meals match your search. Try another category or clear your search.</Text>}
+    <PopularMealSections items={popularItems || items} onOpen={onOpen} />
   </View>;
 }
 
 function PopularMealSections({ items, onOpen }) {
-  if (!items.length) return null;
+  const { mostOrdered, mostViewed } = mealPopularitySections(items);
   const sections = [
-    { title: 'Most ordered meals', field: 'orderCount', icon: 'cart-outline', label: 'orders' },
-    { title: 'Most viewed meals', field: 'viewCount', icon: 'eye-outline', label: 'views' }
+    { title: 'Most ordered meals', field: 'orderCount', icon: 'cart-outline', label: 'orders', items: mostOrdered },
+    { title: 'Most viewed meals', field: 'viewCount', icon: 'eye-outline', label: 'views', items: mostViewed }
   ];
-  return sections.map(section => {
-    const ranked = [...items]
-      .sort((a, b) => Number(b[section.field] || 0) - Number(a[section.field] || 0) || Number(b.orderCount || 0) - Number(a.orderCount || 0))
-      .slice(0, 6);
-    const total = ranked.reduce((sum, item) => sum + Number(item[section.field] || 0), 0);
+  return sections.filter(section => section.items.length).map(section => {
+    const total = section.items.reduce((sum, item) => {
+      const value = Number(item[section.field]);
+      return sum + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0);
     return (
       <View key={section.field} style={styles.popularSection}>
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>{section.title}</Text>
-          <Text style={styles.sectionCount}>{total} {section.label}</Text>
+        <View style={styles.popularHeader}>
+          <View style={styles.popularHeading}>
+            <View style={styles.popularIcon}><Ionicons name={section.icon} size={19} color={tokens.colors.primaryDark} /></View>
+            <View style={styles.popularHeadingCopy}>
+              <Text style={styles.popularTitle}>{section.title}</Text>
+              <Text style={styles.popularCaption}>{displayedPopularityCount(total)} {section.label} across these meals</Text>
+            </View>
+          </View>
+          <Text style={styles.popularTotal}>TOP {section.items.length}</Text>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.popularRail}>
-          {ranked.map(item => (
-            <Pressable key={item.id} style={styles.popularMealCard} onPress={() => onOpen(item)}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.popularRail}
+          decelerationRate="fast"
+          snapToInterval={202}
+          snapToAlignment="start"
+        >
+          {section.items.map(item => (
+            <Pressable key={item.id} android_ripple={{ color: '#e8dff0' }} style={({ pressed }) => [styles.popularMealCard, pressed && styles.popularMealCardPressed]} onPress={() => onOpen(item)}>
               <View>
                 <Image source={imageSource(item.imageUrl, fallbackImage)} style={styles.popularMealImage} />
                 <View style={styles.popularBadges}>
-                  <View style={styles.popularBadge}><Ionicons name="cart-outline" size={12} color="#171B25" /><Text style={styles.popularBadgeText}>{Number(item.orderCount || 0)}</Text></View>
-                  <View style={styles.popularBadge}><Ionicons name="eye-outline" size={12} color="#171B25" /><Text style={styles.popularBadgeText}>{Number(item.viewCount || 0)}</Text></View>
+                  <View style={styles.popularBadge}><Ionicons name="cart-outline" size={12} color={tokens.colors.primaryDark} /><Text style={styles.popularBadgeText}>{displayedPopularityCount(item.orderCount)}</Text></View>
+                  <View style={styles.popularBadge}><Ionicons name="eye-outline" size={12} color={tokens.colors.primaryDark} /><Text style={styles.popularBadgeText}>{displayedPopularityCount(item.viewCount)}</Text></View>
                 </View>
+                <View style={styles.popularMealCategory}><Text style={styles.popularMealCategoryText}>{item.category?.name || 'ChopASAP favorite'}</Text></View>
               </View>
-              <Text style={styles.relatedMealName} numberOfLines={2}>{item.name}</Text>
-              <Text style={styles.relatedMealPrice}>{fcfa(item.price)}</Text>
+              <View style={styles.popularMealBody}>
+                <View style={styles.popularMealCopy}>
+                  <Text style={styles.popularMealName} numberOfLines={2}>{item.name}</Text>
+                  <Text style={styles.popularMealSubtitle}>Freshly made</Text>
+                </View>
+                <Text style={styles.popularMealPrice}>{fcfa(item.price)}</Text>
+              </View>
             </Pressable>
           ))}
         </ScrollView>
@@ -3292,13 +3312,28 @@ const styles = StyleSheet.create({
   marginHorizontal: 8,
   marginBottom: 10,
   },
-  popularSection: { marginTop: 16 },
-  popularRail: { gap: 12, paddingVertical: 10, paddingRight: 16 },
-  popularMealCard: { width: 160, padding: 0, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#D1D5DB', marginBottom: 10, overflow: 'hidden' },
-  popularMealImage: { width: '100%', height: 100 },
-  popularBadges: { position: 'absolute', top: 6, left: 6, right: 6, flexDirection: 'row', justifyContent: 'space-between' },
-  popularBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 3, backgroundColor: 'rgba(255,255,255,0.94)' },
-  popularBadgeText: { color: '#171B25', fontSize: 10, fontWeight: '700' },
+  popularSection: { marginTop: 18, marginBottom: 6, padding: 14, borderRadius: 22, backgroundColor: 'rgba(243,236,249,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)', shadowColor: '#5c3475', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 7 }, elevation: 3 },
+  popularHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 },
+  popularHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  popularIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.72)', borderWidth: 1, borderColor: 'rgba(89,52,117,0.12)' },
+  popularHeadingCopy: { flex: 1 },
+  popularTitle: { color: tokens.colors.primaryDark, fontSize: 16, fontWeight: '700' },
+  popularCaption: { marginTop: 2, color: 'rgba(45,0,80,0.65)', fontSize: 10, fontWeight: '600' },
+  popularTotal: { color: tokens.colors.primaryDark, fontSize: 9, fontWeight: '700', letterSpacing: 0.6, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)', overflow: 'hidden' },
+  popularRail: { gap: 12, paddingVertical: 8, paddingRight: 16 },
+  popularMealCard: { width: 190, padding: 0, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#eee6f4', marginBottom: 4, overflow: 'hidden' },
+  popularMealCardPressed: { opacity: 0.94, transform: [{ scale: 0.985 }] },
+  popularMealImage: { width: '100%', height: 124, backgroundColor: '#eee6f4' },
+  popularBadges: { position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 5 },
+  popularBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.96)' },
+  popularBadgeText: { color: tokens.colors.primaryDark, fontSize: 10, fontWeight: '700' },
+  popularMealCategory: { position: 'absolute', bottom: 8, left: 8, maxWidth: '80%', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10, backgroundColor: 'rgba(45,0,80,0.88)' },
+  popularMealCategoryText: { color: '#fff', fontSize: 9, fontWeight: '700' },
+  popularMealBody: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 68, paddingHorizontal: 10, paddingVertical: 9, backgroundColor: '#fff' },
+  popularMealCopy: { flex: 1 },
+  popularMealName: { color: tokens.colors.primaryDark, fontSize: 12, fontWeight: '700' },
+  popularMealSubtitle: { marginTop: 3, color: '#8a7b95', fontSize: 9, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
+  popularMealPrice: { color: tokens.colors.primaryDark, fontSize: 10, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 7, borderRadius: 10, backgroundColor: '#f4eef9', overflow: 'hidden' },
   safe: { flex: 1, backgroundColor: '#F8F9FB', paddingTop: 0 },
   appSafe: { flex: 1, backgroundColor: '#F8F9FB' },
   loader: { flex: 1, backgroundColor: '#fff8ef' },

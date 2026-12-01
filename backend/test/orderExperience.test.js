@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { validateOrderInput, configuredDeliveryFee, orderIdentity } from '../src/services/orderValidation.service.js';
 import { buildSaleRowsAndDeductions, applyStockDeductions } from '../src/services/stock.service.js';
 import { savedOrderMessage, orderWhatsAppUrl } from '../../shared/orderExperience.js';
+import { displayedPopularityCount, mealPopularitySections } from '../../shared/mealPopularity.js';
+import { collectCustomerNotifications, pageCustomerNotifications } from '../../shared/customerNotifications.js';
 import { loyaltyMonth, loyaltyQuote, loyaltyRules } from '../../shared/loyalty.js';
 import { reserveLoyalty, settleOrderLoyalty } from '../src/services/loyalty.service.js';
 import { signCustomerSession, readCustomerSession, customerSession } from '../src/middleware/customerSession.js';
@@ -38,6 +40,43 @@ test('loyalty pricing caps the monthly meal reward and applies points at one FCF
   assert.deepEqual(loyaltyQuote({ subtotal: 1500, deliveryFee: 0, points: 1000, useMonthlyReward: true }), {
     mealDiscount: 1500, deliveryDiscount: 0, pointsRedeemed: 0, total: 0
   });
+});
+
+test('popular meal sections scale visible counts and avoid duplicate meals', () => {
+  const meals = Array.from({ length: 10 }, (_, index) => ({
+    id: `meal-${index}`,
+    name: `Meal ${index}`,
+    orderCount: index,
+    quantityOrdered: index * 2,
+    viewCount: 9 - index
+  }));
+  const { mostOrdered, mostViewed } = mealPopularitySections(meals);
+  assert.equal(mostOrdered.length, 5);
+  assert.equal(mostViewed.length, 5);
+  assert.equal(mostOrdered.some((meal) => mostViewed.some((viewed) => viewed.id === meal.id)), false);
+  assert.equal(mostOrdered[0].id, 'meal-9');
+  assert.equal(mostViewed[0].id, 'meal-0');
+  assert.deepEqual([0, null, 'invalid', 2].map(displayedPopularityCount), [10, 10, 10, 20]);
+});
+
+test('legacy order notifications are deduplicated and paginated by six', () => {
+  const orderNotifications = Array.from({ length: 8 }, (_, index) => ({
+    id: `note-${index + 1}`,
+    createdAt: new Date(Date.UTC(2026, 0, 1, index)).toISOString()
+  }));
+  const notifications = collectCustomerNotifications([
+    { id: 'order-1', orderNo: 'WEB-1', notifications: orderNotifications },
+    { id: 'order-2', orderNo: 'WEB-2', notifications: [{ id: 'note-2', createdAt: orderNotifications[1].createdAt }] }
+  ]);
+  assert.deepEqual(notifications.map((item) => item.id), ['note-8', 'note-7', 'note-6', 'note-5', 'note-4', 'note-3', 'note-2', 'note-1']);
+  assert.deepEqual(notifications[0].onlineOrder, { id: 'order-1', orderNo: 'WEB-1' });
+  const firstPage = pageCustomerNotifications(notifications, null);
+  assert.equal(firstPage.items.length, 6);
+  assert.equal(firstPage.hasMore, true);
+  assert.equal(firstPage.nextCursor, 'note-3');
+  const secondPage = pageCustomerNotifications(notifications, firstPage.nextCursor);
+  assert.deepEqual(secondPage.items.map((item) => item.id), ['note-2', 'note-1']);
+  assert.equal(secondPage.hasMore, false);
 });
 
 test('loyalty redemption requires a 1,000-point balance and debits points transactionally', async () => {

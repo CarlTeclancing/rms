@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { collectCustomerNotifications, pageCustomerNotifications } from '../../shared/customerNotifications';
 
 const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL;
 const productionApiUrl = 'https://rms-ruddy-nine.vercel.app/api';
@@ -37,6 +38,8 @@ function getApiUrl() {
 export const API_URL = getApiUrl();
 
 let customerToken = '';
+let notificationFallbackCustomerId = null;
+let notificationFallbackItems = [];
 export const setCustomerToken = token => { customerToken = token || ''; };
 
 async function request(path, options = {}) {
@@ -63,9 +66,29 @@ async function request(path, options = {}) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(data?.message || 'Request failed');
+    const error = new Error(data?.message || 'Request failed');
+    error.status = response.status;
+    throw error;
   }
   return data;
+}
+
+async function getLegacyCustomerNotifications(customerId, cursor) {
+  if (notificationFallbackCustomerId !== customerId || !cursor) {
+    const orders = [];
+    let orderCursor = null;
+    let response;
+    do {
+      const query = orderCursor ? `?cursor=${encodeURIComponent(orderCursor)}` : '';
+      response = await request(`/public/customers/${customerId}/orders${query}`);
+      orders.push(...(response.items || []));
+      orderCursor = response.hasMore ? response.nextCursor : null;
+    } while (orderCursor);
+    notificationFallbackCustomerId = customerId;
+    notificationFallbackItems = collectCustomerNotifications(orders);
+  }
+
+  return pageCustomerNotifications(notificationFallbackItems, cursor);
 }
 
 export const api = {
@@ -78,7 +101,14 @@ export const api = {
   customerSession: (data) => request('/public/customers/session', { method: 'POST', body: JSON.stringify(data) }),
   updateCustomer: (id, data) => request(`/public/customers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   customerOrders: (id, cursor) => request(`/public/customers/${id}/orders${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
-  customerNotifications: (id, cursor) => request(`/public/customers/${id}/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
+  customerNotifications: async (id, cursor) => {
+    try {
+      return await request(`/public/customers/${id}/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      return getLegacyCustomerNotifications(id, cursor);
+    }
+  },
   markNotificationRead: (notificationId) =>request(`/public/customers/notifications/${notificationId}/read`, { method: 'PATCH' }),
   order: (id) => request(`/public/orders/${id}`),
   driverRequests: (code) => request(`/public/drivers/${encodeURIComponent(code)}/requests`),

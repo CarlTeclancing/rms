@@ -2097,8 +2097,8 @@ export default function PublicPortal() {
                   </div>
                 </section>
 
-                {recentMealIds.length > 0 && <section className="mt-6"><h2 className="mb-4">Recently viewed</h2>{renderMeals(recentMealIds.map(id => items.find(item => item.id === id)).filter(Boolean).slice(0, 4))}</section>}
                 <PopularMealSections items={items.map((item) => ({ ...item, viewCount: mealViewCounts[item.id] ?? item.viewCount }))} onOpen={openMealDetail} />
+                {recentMealIds.length > 0 && <section className="mt-6"><h2 className="mb-4">Recently viewed</h2>{renderMeals(recentMealIds.map(id => items.find(item => item.id === id)).filter(Boolean).slice(0, 4))}</section>}
                 {false && (
                 <section className="mt-5">
                   <div className="mb-2 flex items-center justify-between">

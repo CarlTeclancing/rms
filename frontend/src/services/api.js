@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { collectCustomerNotifications, pageCustomerNotifications } from '../../../shared/customerNotifications.js';
 
 export const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -14,6 +15,9 @@ const publicApi = axios.create({
   baseURL: apiBaseUrl
 });
 
+let notificationFallbackCustomerId = null;
+let notificationFallbackItems = [];
+
 publicApi.interceptors.request.use((config) => {
   try {
     const session = JSON.parse(localStorage.getItem('chopasap_customer_session') || 'null');
@@ -21,6 +25,25 @@ publicApi.interceptors.request.use((config) => {
   } catch {}
   return config;
 });
+
+const getLegacyCustomerNotifications = async (customerId, cursor) => {
+  if (notificationFallbackCustomerId !== customerId || !cursor) {
+    const orders = [];
+    let orderCursor = null;
+    let response;
+    do {
+      response = await publicApi.get(`/public/customers/${customerId}/orders`, {
+        params: orderCursor ? { cursor: orderCursor } : {}
+      });
+      orders.push(...(response.data.items || []));
+      orderCursor = response.data.hasMore ? response.data.nextCursor : null;
+    } while (orderCursor);
+    notificationFallbackCustomerId = customerId;
+    notificationFallbackItems = collectCustomerNotifications(orders);
+  }
+
+  return { data: pageCustomerNotifications(notificationFallbackItems, cursor) };
+};
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('rms_token');
@@ -57,7 +80,14 @@ export const endpoints = {
   publicCustomerSession: (data) => publicApi.post('/public/customers/session', data),
   updatePublicCustomer: (id, data) => publicApi.put(`/public/customers/${id}`, data),
   publicCustomerOrders: (id, cursor) => publicApi.get(`/public/customers/${id}/orders`, { params: cursor ? { cursor } : {} }),
-  publicCustomerNotifications: (id, cursor) => publicApi.get(`/public/customers/${id}/notifications`, { params: cursor ? { cursor } : {} }),
+  publicCustomerNotifications: async (id, cursor) => {
+    try {
+      return await publicApi.get(`/public/customers/${id}/notifications`, { params: cursor ? { cursor } : {} });
+    } catch (error) {
+      if (error.response?.status !== 404) throw error;
+      return getLegacyCustomerNotifications(id, cursor);
+    }
+  },
   markCustomerNotificationRead: (id) => publicApi.patch(`/public/customers/notifications/${id}/read`),
   submitPromotionRequest: (data) => publicApi.post('/public/promotions', data),
   uploadPublicPromotionImage: (data, config = {}) => publicApi.post('/public/upload/promotion-image', data, { ...config, headers: { 'Content-Type': 'multipart/form-data', ...(config.headers || {}) } }),

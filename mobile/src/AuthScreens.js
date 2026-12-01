@@ -34,30 +34,28 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
     const timer = setInterval(() => {
       setActiveMealIndex(current => (current + 1) % carouselMeals.length);
     }, 3000);
-
-    const mealCarousel = (
-      <View style={s.carousel}>
-        {carouselMeals.length > 0 ? (
-          <Image
-            key={carouselMeals[activeMealIndex]?.id}
-            source={{ uri: carouselMeals[activeMealIndex]?.imageUrl }}
-            style={s.carouselImage}
-            resizeMode="cover"
-          />
-        ) : (
-          <Image
-            source={require('../assets/chopasap-logo.png')}
-            style={s.carouselImage}
-            resizeMode="contain"
-          />
-        )}
-
-        <View style={s.carouselOverlay} />
-      </View>
-    );
-
     return () => clearInterval(timer);
   }, [carouselMeals.length]);
+  const activeMeal = carouselMeals[activeMealIndex % (carouselMeals.length || 1)];
+  const mealCarousel = (
+    <View style={s.carousel}>
+      {activeMeal ? (
+        <Image
+          key={activeMeal.id}
+          source={{ uri: activeMeal.imageUrl }}
+          style={s.carouselImage}
+          resizeMode="cover"
+        />
+      ) : (
+        <Image
+          source={require('../assets/chopasap-logo.png')}
+          style={s.carouselImage}
+          resizeMode="contain"
+        />
+      )}
+      <View style={s.carouselOverlay} />
+    </View>
+  );
   const scrollRef = useRef(null);
   const scrollToTop = () => requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
   useEffect(() => { scrollToTop(); }, [screen]);
