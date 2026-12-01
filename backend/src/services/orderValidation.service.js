@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { ApiError } from '../utils/apiError.js';
 
 export function validateOrderInput(body) {
+  if (body.pointsToRedeem !== undefined && (!Number.isSafeInteger(body.pointsToRedeem) || body.pointsToRedeem < 0)) throw new ApiError(422, 'Invalid points amount');
+  if (body.useMonthlyReward !== undefined && typeof body.useMonthlyReward !== 'boolean') throw new ApiError(422, 'Invalid monthly reward selection');
   for (const key of ['customerName', 'customerPhone', 'deliveryAddress']) {
     if (typeof body[key] !== 'string' || !body[key].trim() || body[key].length > 500) throw new ApiError(422, `Invalid ${key}`);
   }
@@ -29,6 +31,8 @@ export function orderIdentity(body) {
   const phone = body.customerPhone.replace(/\s+/g, '').trim();
   const fingerprint = createHash('sha256').update(JSON.stringify({
     phone, name: body.customerName.trim(), address: body.deliveryAddress.trim(),
+    ...(body.pointsToRedeem ? { pointsToRedeem: body.pointsToRedeem } : {}),
+    ...(body.useMonthlyReward ? { useMonthlyReward: true } : {}),
     note: body.deliveryNote || '', fulfillment: body.fulfillment || '',
     isGift: Boolean(body.isGift), recipientName: body.recipientName || '', recipientPhone: body.recipientPhone || '', recipientAddress: body.recipientAddress || '',
     items: body.items.map(({ menuItemId, quantity, variationName }) => ({ menuItemId, quantity, variationName: variationName || '' }))
