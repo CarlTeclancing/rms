@@ -48,6 +48,8 @@ const driverCodeKey = 'chopasap_mobile_driver_code';
 const driverPhotoKey = 'chopasap_mobile_driver_photo';
 const appModeKey = 'chopasap_mobile_mode';
 const splashProductsKey = 'chopasap_mobile_splash_products';
+const brandName = require('./assets/brand-name.png');
+const brandSymbol = require('./assets/brand-symbol.png');
 
 const emptyReservationForm = {
   customerName: '',
@@ -199,6 +201,20 @@ const defaultSplashProducts = [
     imageUrl: 'https://res.cloudinary.com/dpzzy5erq/image/upload/v1785500945/restaurant-system/menu/ngfdzwbdnmajumeybx6a.jpg'
   }
 ];
+
+const categoryIconSources = {
+  'African': require('./assets/icons/african.png'),
+  'All Meals': require('./assets/icons/all-meals.png'),
+  'Breakfast': require('./assets/icons/breakfast.png'),
+  'Desserts': require('./assets/icons/desserts.png'),
+  'Drinks': require('./assets/icons/drinks.png'),
+  'Fruit Juice': require('./assets/icons/fruit-juice.png'),
+  'Mains': require('./assets/icons/mains.png'),
+  'Sweet Drinks': require('./assets/icons/sweet-drinks.png'),
+  'Western': require('./assets/icons/western.png'),
+};
+
+
 
 const validProductImage = (item) => item?.name && /^https?:\/\//i.test(String(item.imageUrl || ''));
 const freshSplashProducts = (products = defaultSplashProducts, count = 3) => {
@@ -1772,10 +1788,20 @@ function AppContent() {
           <>
           <View style={styles.header}>
             <View style={styles.brandRow}>
-              <Image source={logo} style={styles.logo} />
+              <Image
+                source={require('./assets/brand-symbol.png')}
+                style={styles.logo}
+                resizeMode="contain"
+              />
               <View>
-                <Text style={styles.brand}>CHOP ASAP</Text>
-                <Text style={styles.location} numberOfLines={1}>{orderForm.deliveryAddress || customer.address || 'Choose delivery location'}</Text>
+                <Image
+                  source={require('./assets/brand-name.png')}
+                  style={styles.brandSymbol}
+                  resizeMode="contain"
+                />
+                <Text style={styles.location} numberOfLines={1}>
+                  {orderForm.deliveryAddress || customer.address || 'Choose delivery location'}
+                </Text>
               </View>
             </View>
             <View style={styles.headerActions}>
@@ -2100,7 +2126,23 @@ function HomeView({ items, menuCategories, favorites, promotions, marketing, fla
   return <View>
     {slides.length > 0 && <PromotionCarousel slides={slides} onAction={onCampaignAction} />}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRail}>
-      {['all', ...menuCategories.map(category => category.name)].map(name => ( <View key={name} style={styles.categoryChip}><Ionicons name="restaurant-outline" size={18} color={tokens.colors.muted} /><Text style={styles.cardCopy}> {name === 'all' ? 'All Meals' : name}</Text></View>
+      {['all', ...menuCategories.map(category => category.name)].map(name => ( <View key={name} style={styles.categoryChip}>{categoryIconSources[
+        name === 'all' ? 'All Meals' : name
+        ] ? (
+          <Image
+            source={categoryIconSources[
+              name === 'all' ? 'All Meals' : name
+            ]}
+            style={styles.categoryIcon}
+            resizeMode="contain"
+          />
+        ) : (
+          <Ionicons
+            name="restaurant-outline"
+            size={18}
+            color={tokens.colors.muted}
+          />
+        )}<Text style={styles.cardCopy}> {name === 'all' ? 'All Meals' : name}</Text></View>
       ))}
     </ScrollView> 
     {flashSale && <Pressable style={styles.flashBanner} onPress={onFlashSale}><Ionicons name="pricetag-outline" size={22} color={brandRed} /><View style={{ flex: 1 }}><Text style={styles.cardTitle}>{flashSale.title}</Text><Text style={styles.cardCopy}>{flashSale.description || 'View this onsite offer'}</Text></View></Pressable>}
@@ -2718,9 +2760,9 @@ function CheckoutModal({ visible, language, cart, step, setStep, fulfillment, se
               <Text style={styles.addMoreText}>{t(language, 'addMoreItems')}</Text>
             </Pressable>
             <PriceRows language={language} subtotal={subtotal} deliveryFee={deliveryFee} serviceFee={serviceFee} total={total} />
-            <View style={styles.checkoutCtaBox}><Text style={styles.cardCopy}>Your order is saved first. WhatsApp opens a prepared message for you to send and finalize arrangements.</Text>
+            <View style={styles.checkoutCtaBox}>{/*<Text style={styles.cardCopy}>Your order is saved first. WhatsApp opens a prepared message for you to send and finalize arrangements.</Text> */}
               <Pressable style={[styles.checkoutButton, (saving || !cart.length) && styles.disabled]} onPress={onSubmit} disabled={saving || !cart.length || (fulfillment === 'delivery' && !orderForm.deliveryAddress.trim())}>
-                <Text style={styles.primaryButtonText}>{saving ? 'Saving your order?' : 'Place Order & Continue to WhatsApp'}</Text>
+                <Text style={styles.primaryButtonText}>{saving ? 'Saving your order' : 'Place Order'}</Text>
               </Pressable>
             </View>
           </ScrollView>
@@ -3109,10 +3151,12 @@ const styles = StyleSheet.create({
   detailAddButton: { flex: 1 },
   disabled: { opacity: 0.55 },
   header: { padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  brandSymbol: { width: 88, height: 40, resizeMode: 'contain', marginBottom:0, },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   logo: { width: 42, height: 42, borderRadius: 12 },
+  categoryIcon: { width: 25, height: 25,},
   brand: { color: brandRed, fontWeight: '600', fontSize: 18 },
-  location: { color: '#171B25', fontWeight: '600', maxWidth: 170 },
+  location: { color: '#171B25', fontWeight: '600', maxWidth: 170, marginTop:0, },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerIconButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   profileButton: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
@@ -3302,7 +3346,7 @@ appliedFilterRow: {
   statPill: { flex: 1, alignItems: 'center', backgroundColor: '#fff', borderRadius: 18, padding: 12 },
   statValue: { marginTop: 5, fontSize: 22, fontWeight: '600', color: '#171B25' },
   statLabel: { fontSize: 12, color: '#737373', fontWeight: '600', textTransform: 'uppercase' },
-  rankCard: { marginTop: 12, backgroundColor: '#400070', borderRadius: 18, padding: 14 },
+  rankCard: { marginTop: 12, backgroundColor: '#400070', borderRadius: 18, padding: 14 , marginBottom:12},
   rankLabel: { color: '#fff', fontWeight: '600' },
   rankCopy: { color: 'rgba(255,255,255,0.68)', marginTop: 4, fontWeight: '700' },
   segment: { flexDirection: 'row', backgroundColor: '#edf0f2', borderRadius: 18, padding: 4, marginTop: 14, gap: 4 },
