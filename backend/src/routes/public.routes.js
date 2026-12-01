@@ -1,6 +1,7 @@
 import { customerSession } from '../middleware/customerSession.js';
 import { Router } from 'express';
 import { body } from 'express-validator';
+
 import {
   createOnlineOrder,
   createDeliveryAgent,
@@ -22,8 +23,10 @@ import {
   upsertPublicCustomer,
   updateOnlineOrderStatus,
   updateOnlineOrderTracking,
-  updateReservationStatus
+  updateReservationStatus,
+  markCustomerNotificationRead
 } from '../controllers/public.controller.js';
+
 import { validate } from '../middleware/errorHandler.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 
@@ -44,6 +47,7 @@ router.post(
 router.post('/public/customers/session', [body('name').notEmpty(), body('phone').notEmpty(), validate], upsertPublicCustomer);
 router.put('/public/customers/:id', customerSession, updatePublicCustomer);
 router.get('/public/customers/:id/orders', customerSession, listPublicCustomerOrders);
+router.patch( '/public/customers/notifications/:notificationId/read', customerSession, markCustomerNotificationRead );
 router.get('/public/orders/:id', customerSession, getPublicOnlineOrder);
 router.get('/public/drivers/:code/requests', listDriverDeliveryRequests);
 router.post('/public/drivers/:code/orders/:id/accept', acceptDriverDelivery);

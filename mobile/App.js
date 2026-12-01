@@ -1005,7 +1005,7 @@ function AppContent() {
   const [driverDetailOpen, setDriverDetailOpen] = useState(false);
   const [tab, setTab] = useState('home');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [readNotificationIds, setReadNotificationIds] = useState([]);
+  // const [readNotificationIds, setReadNotificationIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [customer, setCustomer] = useState(null);
@@ -1355,7 +1355,6 @@ function AppContent() {
       setSaving(false);
     }
   };
-
   const loadOrders = async (customerId = customer?.id) => {
     if (!customerId) return;
     try {
@@ -1365,6 +1364,44 @@ function AppContent() {
       setOrders([]);
     }
   };
+  const openNotification = async (order, notification) => {
+    try {
+      let updatedOrder = order;
+      // Mark the notification as read only if it is unread.
+      if (!notification.readAt) {
+        await api.markNotificationRead(notification.id);
+        const now = new Date().toISOString();
+        updatedOrder = {
+          ...order,
+          notifications: (order.notifications || []).map((item) =>
+            item.id === notification.id
+              ? {
+                  ...item,
+                  readAt: now,
+                 openedAt: now,
+                  clickedAt: now
+                }
+              : item
+          )
+        };
+        setOrders((currentOrders) =>
+          currentOrders.map((item) =>
+            item.id === order.id ? updatedOrder : item
+          )
+        );
+      }
+    // Close the notifications screen and open its order.
+      setNotificationsOpen(false);
+      setSelectedOrder(updatedOrder);
+      setTab('orders');
+    } catch (error) {
+      Alert.alert(
+        'ChopASAP',
+       error.message || 'Unable to open this notification. Please try again.'
+      );
+    }
+  };
+
 
   const loadDriverRequests = async (code = driverCode) => {
     const normalized = String(code || '').trim();
@@ -1805,7 +1842,7 @@ function AppContent() {
               </View>
             </View>
             <View style={styles.headerActions}>
-              <Pressable accessibilityLabel="Notifications" style={styles.headerIconButton} onPress={() => setNotificationsOpen(true)}><Ionicons name="notifications-outline" size={21} color={tokens.colors.text} />{orders.flatMap(order => order.notifications || []).filter(notification => !readNotificationIds.includes(notification.id)).length > 0 && <Text style={styles.cartBadge}>{orders.flatMap(order => order.notifications || []).filter(notification => !readNotificationIds.includes(notification.id)).length}</Text>}</Pressable>
+              <Pressable accessibilityLabel="Notifications" style={styles.headerIconButton} onPress={() => setNotificationsOpen(true)}><Ionicons name="notifications-outline" size={21} color={tokens.colors.text} />{orders.flatMap(order => order.notifications || []).filter(notification => !notification.readAt).length > 0 && <Text style={styles.cartBadge}>{orders.flatMap(order => order.notifications || []).filter(notification => !notification.readAt).length}</Text>}</Pressable>
               <Pressable style={styles.headerIconButton} onPress={() => { setCheckoutStep('cart'); setCheckoutOpen(true); }}>
                 <Ionicons name="bag-outline" size={21} color="#171B25" />
                 {cart.length ? <Text style={styles.cartBadge}>{cart.reduce((sum, item) => sum + item.quantity, 0)}</Text> : null}
@@ -1990,7 +2027,110 @@ function AppContent() {
               setTab('home');
             }}
           />
-          <Modal visible={notificationsOpen} animationType="slide"><SafeAreaView style={styles.detailScreen}><View style={styles.checkoutHeader}><Text style={styles.pageTitle}>Notifications</Text><Pressable accessibilityLabel="Close notifications" onPress={() => { setReadNotificationIds(orders.flatMap(order => order.notifications || []).map(notification => notification.id)); setNotificationsOpen(false); }}><Ionicons name="close" size={26} /></Pressable></View><ScrollView contentContainerStyle={styles.checkoutBody}>{orders.flatMap(order => order.notifications || []).length ? orders.flatMap(order => order.notifications || []).map(notification => <View key={notification.id} style={styles.card}><Text style={styles.cardTitle}>{notification.title}</Text><Text style={styles.cardCopy}>{notification.body}</Text></View>) : <Text style={styles.emptyText}>No notifications yet.</Text>}</ScrollView></SafeAreaView></Modal>
+
+<Modal
+  visible={notificationsOpen}
+  animationType="slide"
+  onRequestClose={() => setNotificationsOpen(false)}
+>
+  <SafeAreaView style={styles.detailScreen}>
+    <View style={styles.checkoutHeader}>
+      <Text style={styles.pageTitle}>Notifications</Text>
+
+      <Pressable
+        accessibilityLabel="Close notifications"
+        onPress={() => setNotificationsOpen(false)}
+      >
+        <Ionicons name="close" size={26} />
+      </Pressable>
+    </View>
+
+    <ScrollView contentContainerStyle={styles.checkoutBody}>
+      {orders.flatMap(order =>
+        (order.notifications || []).map(notification => ({
+          order,
+          notification
+        }))
+      ).length > 0 ? (
+        orders.flatMap(order =>
+          (order.notifications || []).map(notification => ({
+            order,
+            notification
+          }))
+        ).map(({ order, notification }) => (
+          <Pressable
+            key={notification.id}
+            onPress={() => openNotification(order, notification)}
+            style={[
+              styles.card,
+              {
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: '#CECCCC',
+                backgroundColor: '#FFFFFF'
+              },
+              !notification.readAt && {
+                backgroundColor: '#FFF1F0',
+                borderColor: '#F2B8B5'
+              }
+            ]}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between'
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  flex: 1,
+                  gap: 8
+                }}
+              >
+                {!notification.readAt && (
+                  <View
+                    style={{
+                      width: 9,
+                      height: 9,
+                      borderRadius: 5,
+                      backgroundColor: brandRed
+                    }}
+                  />
+                )}
+
+                <Text style={styles.cardTitle}>
+                  {notification.title}
+                </Text>
+              </View>
+
+              {!notification.readAt && (
+                <Text style={{fontSize: 11, color: brandRed, fontWeight: '600'}}>NEW</Text>
+               )}</View>
+                      <Text style={styles.cardCopy}>
+                        {notification.body}
+                      </Text>          
+                     <Text
+                        style={{
+                          fontSize: 12,
+                         color: '#777',
+                         marginTop: 8
+                       }}
+                     >
+                       Order {order.orderNo || ''}
+                     </Text>
+                    </Pressable>
+                  ))
+                ) : (
+                  <Text style={styles.emptyText}>
+                   No notifications yet.
+                  </Text>
+                )}
+              </ScrollView>
+            </SafeAreaView>
+          </Modal>
           <FlashSaleModal visible={flashSaleOpen} code={flashSale} onClose={dismissFlashSale} onShare={shareFlashSale} />
           <RewardModal
             visible={rewardOpen}

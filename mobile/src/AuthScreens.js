@@ -26,6 +26,38 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
   const [screen, setScreen] = useState('welcome');
   const [query, setQuery] = useState('');
   const [termsReturn, setTermsReturn] = useState('welcome');
+  const [activeMealIndex, setActiveMealIndex] = useState(0);
+
+  const carouselMeals = items.filter(item => item.imageUrl);
+  useEffect(() => {
+    if (carouselMeals.length < 2) return;
+    const timer = setInterval(() => {
+      setActiveMealIndex(current => (current + 1) % carouselMeals.length);
+    }, 3000);
+
+    const mealCarousel = (
+      <View style={s.carousel}>
+        {carouselMeals.length > 0 ? (
+          <Image
+            key={carouselMeals[activeMealIndex]?.id}
+            source={{ uri: carouselMeals[activeMealIndex]?.imageUrl }}
+            style={s.carouselImage}
+            resizeMode="cover"
+          />
+        ) : (
+          <Image
+            source={require('../assets/chopasap-logo.png')}
+            style={s.carouselImage}
+            resizeMode="contain"
+          />
+        )}
+
+        <View style={s.carouselOverlay} />
+      </View>
+    );
+
+    return () => clearInterval(timer);
+  }, [carouselMeals.length]);
   const scrollRef = useRef(null);
   const scrollToTop = () => requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
   useEffect(() => { scrollToTop(); }, [screen]);
@@ -56,8 +88,16 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
         </View>
       </> : <View style={s.form}>
         <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={saving} onPress={() => setScreen(screen === 'terms' ? termsReturn : 'welcome')} style={s.back}><Ionicons name="chevron-back" size={24} color={brandColor} /></Pressable>
-        {['email', 'phone'].includes(screen) ? <AuthMealBackdrop items={items} compact /> : <Image source={require('../assets/chopasap-logo.png')} style={s.formBrand} resizeMode="contain" />}
-        <Text style={s.formTitle}>{screen === 'nearby' ? 'Search Nearby' : screen === 'terms' ? 'Terms and conditions' : 'Sign up or log in'}</Text>
+{['email', 'phone'].includes(screen) ? (
+  mealCarousel
+) : (
+  <Image
+    source={require('../assets/chopasap-logo.png')}
+    style={s.formBrand}
+    resizeMode="contain"
+  />
+)}        
+      <Text style={s.formTitle}>{screen === 'nearby' ? 'Search Nearby' : screen === 'terms' ? 'Terms and conditions' : 'Sign up or log in'}</Text>
         {screen === 'nearby' ? <GuestMeals items={items} query={query} onQuery={setQuery} onLogin={() => setScreen('phone')} onNavigate={scrollToTop} /> : screen === 'terms' ? <View style={{ gap: 20 }}>
           <Text style={s.copy}>Last updated: {terms.updated}</Text><Text style={s.copy}>{terms.introduction}</Text>
           {terms.sections.map(section => <View key={section.title} style={{ gap: 8 }}><Text accessibilityRole="header" style={s.termsHeading}>{section.title}</Text><Text style={s.copy}>{section.body}</Text></View>)}
@@ -85,6 +125,22 @@ const s = StyleSheet.create({
   buttonIcon: { position: 'absolute', left: 15 }, buttonText: { color: brandColor, fontSize: 14, textAlign: 'center' }, unavailable: { fontSize: 11, color: '#777', textAlign: 'center', marginTop: 6 },
   nearby: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, link: { color: '#333', fontSize: 14, textDecorationLine: 'underline' },
   termsHeading: { fontSize: 17, fontWeight: '600', color: '#171B25' },
+  carousel: {
+  width: '100%',
+  height: 200,
+  borderRadius: 16,
+  overflow: 'hidden',
+  backgroundColor: '#F2F2F2',
+  },
+carouselImage: {
+  width: '100%',
+  height: '100%',
+  opacity: 0.85,
+},
+carouselOverlay: {
+  ...StyleSheet.absoluteFillObject,
+  backgroundColor: 'rgba(0, 0, 0, 0.08)',
+},
   terms: { fontSize: 12, lineHeight: 18, color: '#333' }, termsLink: { color: tokens.colors.primaryDark, textDecorationLine: 'underline' },
   form: { padding: 24, gap: 16 }, back: { width: 44, height: 44, justifyContent: 'center' }, formBrand: { width: 130, height: 130, alignSelf: 'center' }, formTitle: { fontSize: 26, fontWeight: '600', textAlign: 'center', color: '#111' },
   copy: { fontSize: 14, lineHeight: 21, color: '#666' }, field: { gap: 8 }, label: { fontSize: 14, color: '#222', fontWeight: '500' }, input: { minHeight: 50, borderWidth: 1, borderColor: '#ddd', borderRadius: 12, paddingHorizontal: 14, color: '#111', fontSize: 16, backgroundColor: '#fff' }, meal: { gap: 8, paddingVertical: 16, borderBottomWidth: 1, borderColor: '#eee' },

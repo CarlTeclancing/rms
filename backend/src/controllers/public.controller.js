@@ -43,7 +43,8 @@ const trackingInclude = {
 const statusCopy = (status) => deliveryStatusCopy[status] || [String(status || 'PENDING').replaceAll('_', ' '), 'Order status updated.'];
 
 const createOrderTrackingEvent = async (tx, order, status, options = {}) => {
-  const [title, defaultMessage] = statusCopy(status);
+  const [defaultTitle, defaultMessage] = statusCopy(status);
+  const title = options.title || defaultTitle;
   await tx.deliveryTrackingEvent.create({
     data: {
       onlineOrderId: order.id,
@@ -419,6 +420,29 @@ export const listPublicCustomerOrders = asyncHandler(async (req, res) => {
   res.json({ items: orders });
 });
 
+export const markCustomerNotificationRead = asyncHandler(async (req, res) => {
+  const now = new Date();
+
+  const result = await prisma.notification.updateMany({
+    where: {
+      id: req.params.notificationId,
+      customerId: req.customerSession.sub
+    },
+    data: {
+      readAt: now,
+      openedAt: now,
+      clickedAt: now
+    }
+  });
+
+  if (result.count === 0) {
+    throw new ApiError(404, 'Notification not found');
+  }
+
+  res.json({ success: true });
+});
+
+
 export const createReservation = asyncHandler(async (req, res) => {
   const reservation = await prisma.reservation.create({
     data: {
@@ -454,23 +478,39 @@ export const getPublicOnlineOrder = asyncHandler(async (req, res) => {
   res.json(order);
 });
 
+
 export const updateOnlineOrderStatus = asyncHandler(async (req, res) => {
   const order = await prisma.$transaction(async (tx) => {
+    const existing = await tx.onlineOrder.findUnique({
+      where: { id: req.params.id }
+    });
+
+    if (!existing) {
+      throw new ApiError(404, 'Order not found');
+    }
     const updated = await tx.onlineOrder.update({
       where: { id: req.params.id },
       data: { status: req.body.status },
       include: trackingInclude
     });
-    await createOrderTrackingEvent(tx, updated, req.body.status, {
-      message: req.body.message,
-      etaMinutes: req.body.etaMinutes,
-      distanceKm: req.body.distanceKm
+    // Only create a tracking event and notification when the order status actually changes.
+    if (existing.status !== req.body.status) {
+      await createOrderTrackingEvent(tx, updated, req.body.status, {
+        title: req.body.title,
+        message: req.body.message,
+        etaMinutes: req.body.etaMinutes,
+        distanceKm: req.body.distanceKm
+      });
+    }
+    return tx.onlineOrder.findUnique({
+      where: { id: req.params.id },
+      include: trackingInclude
     });
-    return tx.onlineOrder.findUnique({ where: { id: req.params.id }, include: trackingInclude });
   });
   emitOrderUpdate(order);
   res.json(order);
 });
+
 
 export const updateOnlineOrderTracking = asyncHandler(async (req, res) => {
   const data = {
@@ -492,14 +532,17 @@ export const updateOnlineOrderTracking = asyncHandler(async (req, res) => {
       data,
       include: trackingInclude
     });
+    
     await createOrderTrackingEvent(tx, updated, updated.status, {
       message: req.body.message || 'Driver location updated.',
       latitude: req.body.latitude,
       longitude: req.body.longitude,
       etaMinutes: req.body.etaMinutes,
       distanceKm: req.body.distanceKm,
-      metadata: { tracking: true, speedKph: req.body.speedKph, heading: req.body.heading }
+      metadata: { tracking: true, speedKph: req.body.speedKph, heading: req.body.heading },
+      notify: false
     });
+
     return tx.onlineOrder.findUnique({ where: { id: req.params.id }, include: trackingInclude });
   });
   emitOrderUpdate(order);
@@ -697,14 +740,17 @@ export const updateDriverLocation = asyncHandler(async (req, res) => {
       },
       include: trackingInclude
     });
+    
     await createOrderTrackingEvent(tx, updated, updated.status, {
       message: req.body.message || 'Driver location updated.',
       latitude: req.body.latitude,
       longitude: req.body.longitude,
       etaMinutes: req.body.etaMinutes,
       distanceKm: req.body.distanceKm,
-      metadata: { deliveryAgentId: agent.id, deliveryAgentCode: agent.code, tracking: true }
+      metadata: { deliveryAgentId: agent.id, deliveryAgentCode: agent.code, tracking: true },
+      notify: false
     });
+
     return orderWithTracking(tx, existing.id);
   }, orderTransactionOptions);
 

@@ -78,6 +78,7 @@ export const api = {
   customerSession: (data) => request('/public/customers/session', { method: 'POST', body: JSON.stringify(data) }),
   updateCustomer: (id, data) => request(`/public/customers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   customerOrders: (id) => request(`/public/customers/${id}/orders`),
+  markNotificationRead: (notificationId) =>request(`/public/customers/notifications/${notificationId}/read`, { method: 'PATCH' }),
   order: (id) => request(`/public/orders/${id}`),
   driverRequests: (code) => request(`/public/drivers/${encodeURIComponent(code)}/requests`),
   acceptDelivery: (code, id) => request(`/public/drivers/${encodeURIComponent(code)}/orders/${id}/accept`, { method: 'POST' }),
