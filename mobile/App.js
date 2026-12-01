@@ -1,4 +1,5 @@
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../shared/orderExperience';
+import { loyaltyQuote, loyaltyRules } from '../shared/loyalty';
 import tokens from '../shared/designTokens.json';
 import mealGreetings from '../shared/mealGreetings.json';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,6 +34,7 @@ import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { API_URL, api, setCustomerToken, uploadCustomerAvatar, uploadPromotionImage } from './src/api';
 import { t } from './src/i18n';
 import AuthScreens, { AuthSplash } from './src/AuthScreens';
+import LoyaltyCard from './src/LoyaltyCard';
 
 const CartActionsContext = createContext(null);
 const logo = require('./assets/chopasap-logo.png');
@@ -1038,6 +1040,8 @@ function AppContent() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutSuccess, setCheckoutSuccess] = useState(null);
   const [checkoutStep, setCheckoutStep] = useState('cart');
+  const [usePoints, setUsePoints] = useState(false);
+  const [useMonthlyReward, setUseMonthlyReward] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [homeCategoryLimit, setHomeCategoryLimit] = useState(3);
   const [reservationOpen, setReservationOpen] = useState(false);
@@ -1128,7 +1132,14 @@ function AppContent() {
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const deliveryFee = fulfillment === 'delivery' ? Number(settings.deliveryFee || 0) : 0;
   const serviceFee = Number(settings.serviceFee || 0);
-  const total = subtotal + deliveryFee + serviceFee;
+  const pointsBalance = Number(customer?.points || 0);
+  const loyaltyPricing = loyaltyQuote({
+    subtotal,
+    deliveryFee,
+    points: usePoints && pointsBalance >= loyaltyRules.minimumRedemption ? pointsBalance : 0,
+    useMonthlyReward
+  });
+  const total = loyaltyPricing.total + serviceFee;
   const referralLink = customer?.referralCode ? `${portalUrl}/?ref=${customer.referralCode}` : '';
   const rank = RewardRank(customer?.points);
   const activeOrderCount = activeOrders.filter((order) => !['DELIVERED', 'CANCELLED'].includes(order.status)).length;
@@ -1213,9 +1224,12 @@ function AppContent() {
       const trackable = activeOrders.filter((order) => order.id && !['DELIVERED', 'CANCELLED'].includes(order.status));
       if (!trackable.length) return;
       const refreshed = await Promise.all(trackable.map((order) => api.order(order.id).catch(() => order)));
+      const newlyDelivered = refreshed.some(latest => latest.status === 'DELIVERED'
+        && activeOrders.find(order => order.id === latest.id)?.status !== 'DELIVERED');
       setActiveOrders((current) =>
         current.map((order) => refreshed.find((entry) => entry.id === order.id) || order)
       );
+      if (newlyDelivered && customer?.id) await loadOrders(customer.id);
     }, 30000);
     return () => clearInterval(timer);
   }, [activeOrders]);
@@ -1361,6 +1375,7 @@ function AppContent() {
     try {
       const response = await api.customerOrders(customerId);
       setOrders(response.items || []);
+      if (response.customer) await saveCustomer(response.customer);
     } catch {
       setOrders([]);
     }
@@ -1603,7 +1618,7 @@ function AppContent() {
         recipientPhone: orderForm.recipientPhone,
         recipientAddress: orderForm.recipientAddress
       };
-      const signature = JSON.stringify({ cart, submittedCustomer, fulfillment });
+      const signature = JSON.stringify({ cart, submittedCustomer, fulfillment, pointsToRedeem: loyaltyPricing.pointsRedeemed, useMonthlyReward });
       if (!orderAttemptRef.current) { try { orderAttemptRef.current = JSON.parse(await AsyncStorage.getItem('chopasap_order_attempt')); } catch {} }
       if (orderAttemptRef.current?.signature !== signature) orderAttemptRef.current = { signature, requestId: newOrderRequestId() };
       await AsyncStorage.setItem('chopasap_order_attempt', JSON.stringify(orderAttemptRef.current)).catch(() => {});
@@ -1613,12 +1628,16 @@ function AppContent() {
         ...submittedCustomer,
         customerId: customer?.id,
         deliveryFee,
+        pointsToRedeem: loyaltyPricing.pointsRedeemed,
+        useMonthlyReward,
         items: cart.map(({ menuItemId, quantity, variationName }) => ({ menuItemId, quantity, variationName }))
       });
       savedOrder = order;
       await AsyncStorage.removeItem('chopasap_order_attempt').catch(() => {});
       orderAttemptRef.current = null;
       setCart([]);
+      setUsePoints(false);
+      setUseMonthlyReward(false);
       setCheckoutOpen(false);
       setCheckoutSuccess(order);
       setActiveOrders((current) => [order, ...current.filter((entry) => entry.id !== order.id)].slice(0, 10));
@@ -1950,6 +1969,12 @@ function AppContent() {
             deliveryFee={deliveryFee}
             serviceFee={serviceFee}
             total={total}
+            customer={customer}
+            loyaltyPricing={loyaltyPricing}
+            usePoints={usePoints}
+            setUsePoints={setUsePoints}
+            useMonthlyReward={useMonthlyReward}
+            setUseMonthlyReward={setUseMonthlyReward}
             saving={saving}
             onClose={() => setCheckoutOpen(false)}
             onShop={() => {
@@ -2582,6 +2607,7 @@ function ProfileView({ customer, customerForm, setCustomerForm, language, choose
         <Text style={styles.rankLabel}>{rank.title}</Text>
         <Text style={styles.rankCopy}>{rank.next}</Text>
       </View>
+      <LoyaltyCard customer={customer} />
       <View style={styles.accountLinks}>{[['favorites','heart-outline','Favourites'],['support','headset-outline','Contact support'],['orders','receipt-outline','Order history'],['notifications','notifications-outline','Notifications']].map(([id,icon,label]) => <Pressable key={id} style={styles.accountLink} onPress={() => onNavigate(id)}><Ionicons name={icon} size={20} color={brandRed} /><Text style={styles.cardTitle}>{label}</Text><Ionicons name="chevron-forward" size={18} color={tokens.colors.muted} /></Pressable>)}</View>
       <View style={styles.segment}>
         <Pressable style={[styles.segmentButton, profileTab === 'referral' && styles.segmentActive]} onPress={() => setProfileTab('referral')}>
@@ -2650,19 +2676,22 @@ function CheckoutItem({ item, updateQty }) {
   </View>;
 }
 
-function PriceRows({ language, subtotal, deliveryFee, serviceFee, total }) {
+function PriceRows({ language, subtotal, deliveryFee, serviceFee, total, pricing = {} }) {
   return (
     <View style={styles.priceRows}>
       <View style={styles.priceRow}><Text style={styles.priceLabel}>{t(language, 'subtotal')}</Text><Text style={styles.priceValue}>{formatMoney(subtotal)}</Text></View>
       <View style={styles.priceRow}><Text style={styles.priceLabel}>{t(language, 'promotion')}</Text><Text style={styles.discountValue}>-{formatMoney(0)}</Text></View>
       <View style={styles.priceRow}><Text style={styles.priceLabel}>{t(language, 'deliveryFee')}</Text><Text style={styles.priceValue}>{formatMoney(deliveryFee)}</Text></View>
+      {Number(pricing.mealDiscount) > 0 ? <View style={styles.priceRow}><Text style={styles.discountValue}>Monthly meal reward</Text><Text style={styles.discountValue}>−{formatMoney(pricing.mealDiscount)}</Text></View> : null}
+      {Number(pricing.deliveryDiscount) > 0 ? <View style={styles.priceRow}><Text style={styles.discountValue}>Free delivery reward</Text><Text style={styles.discountValue}>−{formatMoney(pricing.deliveryDiscount)}</Text></View> : null}
+      {Number(pricing.pointsRedeemed) > 0 ? <View style={styles.priceRow}><Text style={styles.discountValue}>Points redeemed</Text><Text style={styles.discountValue}>−{formatMoney(pricing.pointsRedeemed)}</Text></View> : null}
       <View style={styles.priceRow}><Text style={styles.priceLabel}>{t(language, 'taxesFees')}</Text><Text style={styles.priceValue}>{formatMoney(serviceFee)}</Text></View>
       <View style={styles.priceRow}><Text style={styles.priceTotalLabel}>{t(language, 'total')}</Text><Text style={styles.priceTotal}>{formatMoney(total)}</Text></View>
     </View>
   );
 }
 
-function CheckoutModal({ visible, language, cart, step, setStep, fulfillment, setFulfillment, orderForm, setOrderForm, updateQty, subtotal, deliveryFee, serviceFee, total, saving, onClose, onShop, onSubmit }) {
+function CheckoutModal({ visible, language, cart, step, setStep, fulfillment, setFulfillment, orderForm, setOrderForm, updateQty, subtotal, deliveryFee, serviceFee, total, customer, loyaltyPricing, usePoints, setUsePoints, useMonthlyReward, setUseMonthlyReward, saving, onClose, onShop, onSubmit }) {
   return (
     <Modal visible={visible} animationType="slide">
       <SafeAreaView style={styles.detailScreen}><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -2759,7 +2788,8 @@ function CheckoutModal({ visible, language, cart, step, setStep, fulfillment, se
               <Ionicons name="add" size={16} color="#07142a" />
               <Text style={styles.addMoreText}>{t(language, 'addMoreItems')}</Text>
             </Pressable>
-            <PriceRows language={language} subtotal={subtotal} deliveryFee={deliveryFee} serviceFee={serviceFee} total={total} />
+            {customer ? <View style={{ paddingHorizontal: 16 }}><LoyaltyCard customer={customer} usePoints={usePoints} setUsePoints={setUsePoints} useMonthlyReward={useMonthlyReward} setUseMonthlyReward={setUseMonthlyReward} pricing={loyaltyPricing} disabled={saving} /></View> : null}
+            <PriceRows language={language} subtotal={subtotal} deliveryFee={deliveryFee} serviceFee={serviceFee} total={total} pricing={loyaltyPricing} />
             <View style={styles.checkoutCtaBox}>{/*<Text style={styles.cardCopy}>Your order is saved first. WhatsApp opens a prepared message for you to send and finalize arrangements.</Text> */}
               <Pressable style={[styles.checkoutButton, (saving || !cart.length) && styles.disabled]} onPress={onSubmit} disabled={saving || !cart.length || (fulfillment === 'delivery' && !orderForm.deliveryAddress.trim())}>
                 <Text style={styles.primaryButtonText}>{saving ? 'Saving your order' : 'Place Order'}</Text>

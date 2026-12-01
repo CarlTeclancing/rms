@@ -1,3 +1,4 @@
+import { getLoyaltyStatus, reserveLoyalty, settleOrderLoyalty, lockOrderForStatus } from '../services/loyalty.service.js';
 import { signCustomerSession } from '../middleware/customerSession.js';
 import { validateOrderInput, orderIdentity, configuredDeliveryFee } from '../services/orderValidation.service.js';
 import { prisma } from '../config/prisma.js';
@@ -109,7 +110,8 @@ const driverSnapshot = (agent) => ({
 
 const driverCommissionFor = (order) => Number((Number(order.deliveryFee || 0) * 0.5).toFixed(2));
 
-const serializeCustomer = (customer, orderCount = 0) => ({
+const serializeCustomer = async (customer, orderCount = 0, tx = prisma) => ({
+  loyalty: await getLoyaltyStatus(tx, customer),
   ...customer,
   orderCount,
   sessionToken: signCustomerSession(customer),
@@ -242,7 +244,6 @@ export const createOnlineOrder = asyncHandler(async (req, res) => {
   const deliveryFee = configuredDeliveryFee(req.body, settings);
   const { items, latitude, longitude, customerId, ...customer } = req.body;
   if (!items?.length) throw new ApiError(422, 'At least one item is required');
-  let pointsEarned = 0;
 
   let order;
   try {
@@ -268,7 +269,7 @@ export const createOnlineOrder = asyncHandler(async (req, res) => {
       const { itemRows, deductions } = await buildSaleRowsAndDeductions(tx, items);
       const subtotal = itemRows.reduce((sum, item) => sum + item.total, 0);
       const total = subtotal + Number(deliveryFee || 0);
-      pointsEarned = itemRows.reduce((sum, item) => sum + Number(item.quantity || 0), 0) * 2;
+
 
       const created = await tx.onlineOrder.create({
         data: {
@@ -301,14 +302,11 @@ export const createOnlineOrder = asyncHandler(async (req, res) => {
         include: { items: { include: { menuItem: true } } }
       });
 
+      const rewardPricing = await reserveLoyalty(tx, orderCustomer.id, created.id, { subtotal, deliveryFee, pointsToRedeem: req.body.pointsToRedeem, useMonthlyReward: req.body.useMonthlyReward });
+      const pricedOrder = await tx.onlineOrder.update({ where: { id: created.id }, data: rewardPricing, include: { items: { include: { menuItem: true } } } });
       await applyStockDeductions(tx, deductions, `Online order ${created.orderNo}`);
       await createOrderTrackingEvent(tx, created, 'PENDING', { notify: false, metadata: { requestFingerprint: fingerprint } });
-      if (pointsEarned > 0) {
-        await tx.customer.update({
-          where: { id: orderCustomer.id },
-          data: { points: { increment: pointsEarned } }
-        });
-      }
+
       const updatedCustomer = await tx.customer.findUnique({
         where: { id: orderCustomer.id },
         include: { _count: { select: { referrals: true } } }
@@ -316,7 +314,7 @@ export const createOnlineOrder = asyncHandler(async (req, res) => {
       const orderCount = await tx.onlineOrder.count({
         where: { OR: [{ customerId: updatedCustomer.id }, { customerPhone: updatedCustomer.phone }] }
       });
-      return { order: created, customer: serializeCustomer(updatedCustomer, orderCount) };
+      return { order: pricedOrder, customer: await serializeCustomer(updatedCustomer, orderCount, tx) };
     },
     orderTransactionOptions
   );
@@ -328,7 +326,7 @@ export const createOnlineOrder = asyncHandler(async (req, res) => {
     }
     throw error;
   }
-  const responseOrder = { ...order.order, pointsEarned, customer: order.customer };
+  const responseOrder = { ...order.order, customer: order.customer };
   // Notifications are best effort after the order transaction has committed.
   try {
     await prisma.notification.create({ data: { onlineOrderId: responseOrder.id, customerId: responseOrder.customerId, category: 'ORDERS', channel: 'IN_APP', title: 'Order received', body: `Order ${responseOrder.orderNo} is pending confirmation.`, deepLink: `order:${responseOrder.id}`, deliveredAt: new Date() } });
@@ -385,7 +383,7 @@ export const upsertPublicCustomer = asyncHandler(async (req, res) => {
   const orderCount = await prisma.onlineOrder.count({
     where: { OR: [{ customerId: customer.id }, { customerPhone: customer.phone }] }
   });
-  res.json(serializeCustomer(customer, orderCount));
+  res.json(await serializeCustomer(customer, orderCount));
 });
 
 export const updatePublicCustomer = asyncHandler(async (req, res) => {
@@ -403,7 +401,7 @@ export const updatePublicCustomer = asyncHandler(async (req, res) => {
   const orderCount = await prisma.onlineOrder.count({
     where: { OR: [{ customerId: customer.id }, { customerPhone: customer.phone }] }
   });
-  res.json(serializeCustomer(customer, orderCount));
+  res.json(await serializeCustomer(customer, orderCount));
 });
 
 export const listPublicCustomerOrders = asyncHandler(async (req, res) => {
@@ -416,7 +414,7 @@ export const listPublicCustomerOrders = asyncHandler(async (req, res) => {
     orderBy: { createdAt: 'desc' },
     take: 100
   });
-  res.json({ items: orders });
+  res.json({ items: orders, customer: await serializeCustomer(customer, await prisma.onlineOrder.count({ where: { customerId: customer.id } })) });
 });
 
 export const createReservation = asyncHandler(async (req, res) => {
@@ -455,7 +453,11 @@ export const getPublicOnlineOrder = asyncHandler(async (req, res) => {
 });
 
 export const updateOnlineOrderStatus = asyncHandler(async (req, res) => {
+  if (!Object.hasOwn(deliveryStatusCopy, req.body.status)) throw new ApiError(422, 'Invalid order status');
   const order = await prisma.$transaction(async (tx) => {
+    const existing = await lockOrderForStatus(tx, req.params.id, req.body.status);
+    if (existing.status === req.body.status) return orderWithTracking(tx, existing.id);
+    await settleOrderLoyalty(tx, existing, req.body.status);
     const updated = await tx.onlineOrder.update({
       where: { id: req.params.id },
       data: { status: req.body.status },
@@ -544,7 +546,7 @@ export const createDeliveryAgent = asyncHandler(async (req, res) => {
 export const assignDeliveryAgentToOrder = asyncHandler(async (req, res) => {
   const lookup = req.body.deliveryAgentId || req.body.code || req.body.lookup || req.body.name;
   const order = await prisma.$transaction(async (tx) => {
-    const existing = await tx.onlineOrder.findUnique({ where: { id: req.params.id } });
+    const existing = await lockOrderForStatus(tx, req.params.id, 'DRIVER_TO_RESTAURANT');
     if (!existing) throw new ApiError(404, 'Order not found');
     if (['DELIVERED', 'CANCELLED'].includes(existing.status)) {
       throw new ApiError(422, 'Delivered or cancelled orders cannot be assigned to a driver');
@@ -605,7 +607,7 @@ export const acceptDriverDelivery = asyncHandler(async (req, res) => {
   const order = await prisma.$transaction(async (tx) => {
     const agent = await tx.deliveryAgent.findUnique({ where: { code } });
     if (!agent) throw new ApiError(404, 'Delivery agent not found');
-    const existing = await tx.onlineOrder.findUnique({ where: { id: req.params.id } });
+    const existing = await lockOrderForStatus(tx, req.params.id, 'DRIVER_TO_RESTAURANT');
     if (!existing || existing.deliveryAgentId !== agent.id) throw new ApiError(404, 'Assigned delivery request not found');
     if (['DELIVERED', 'CANCELLED'].includes(existing.status)) throw new ApiError(422, 'This delivery is already closed');
 
@@ -638,9 +640,10 @@ export const completeDriverDelivery = asyncHandler(async (req, res) => {
   const order = await prisma.$transaction(async (tx) => {
     const agent = await tx.deliveryAgent.findUnique({ where: { code } });
     if (!agent) throw new ApiError(404, 'Delivery agent not found');
-    const existing = await tx.onlineOrder.findUnique({ where: { id: req.params.id } });
+    const existing = await lockOrderForStatus(tx, req.params.id, 'DELIVERED');
     if (!existing || existing.deliveryAgentId !== agent.id) throw new ApiError(404, 'Assigned delivery request not found');
-    if (existing.status === 'CANCELLED') throw new ApiError(422, 'Cancelled orders cannot be delivered');
+    if (existing.status === 'DELIVERED') return orderWithTracking(tx, existing.id);
+    await settleOrderLoyalty(tx, existing, 'DELIVERED');
 
     const commission = driverCommissionFor(existing);
     const updated = await tx.onlineOrder.update({

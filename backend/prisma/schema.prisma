@@ -199,6 +199,7 @@ model Customer {
   referrals       Customer[]    @relation("CustomerReferrals")
   onlineOrders    OnlineOrder[]
   rewardClaims    CustomerRewardClaim[]
+  loyaltyMonths   CustomerLoyaltyMonth[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -219,6 +220,16 @@ model CustomerRewardClaim {
   @@unique([customerId, marketingItemId, claimDate])
   @@index([customerId, claimDate])
   @@index([marketingItemId])
+}
+
+model CustomerLoyaltyMonth {
+  customerId      String
+  month           String
+  customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  completedOrders Int      @default(0)
+  rewardOrderId   String?  @unique
+
+  @@id([customerId, month])
 }
 
 model MenuCategory {
@@ -383,6 +394,12 @@ model OnlineOrder {
   driverAcceptedAt DateTime?
   driverDeliveredAt DateTime?
   driverCommission Decimal?         @db.Decimal(10, 2)
+  loyaltyCompletedAt DateTime?
+  pointsAwarded   Int               @default(0)
+  pointsRedeemed  Int               @default(0)
+  monthlyRewardMonth String?
+  mealDiscount    Decimal           @default(0) @db.Decimal(10, 2)
+  deliveryDiscount Decimal          @default(0) @db.Decimal(10, 2)
   subtotal        Decimal           @db.Decimal(10, 2)
   deliveryFee     Decimal           @default(0) @db.Decimal(10, 2)
   total           Decimal           @db.Decimal(10, 2)

@@ -1,5 +1,6 @@
 import { BuyerSkeleton } from '../components/BuyerSkeleton.jsx';
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../../../shared/orderExperience.js';
+import { loyaltyQuote, loyaltyRules } from '../../../shared/loyalty.js';
 import tokens from '../../../shared/designTokens.json';
 import '../buyer-design.css';
 import MealGreetingSlider from '../components/MealGreetingSlider.jsx';
@@ -47,6 +48,7 @@ import { io } from 'socket.io-client';
 import BuyerAuth, { BuyerSplash } from '../components/BuyerAuth.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { Loading } from '../components/Loading.jsx';
+import LoyaltyCard from '../components/LoyaltyCard.jsx';
 import { apiBaseUrl, endpoints } from '../services/api.js';
 const currency = fcfa;
 import { useApi } from '../hooks/useApi.js';
@@ -571,7 +573,7 @@ function CheckoutItem({ item, onChangeQty, onRemove }) {
   </article>;
 }
 
-function PriceRows({ subtotal, deliveryFee, serviceFee = 0, total, showService = false }) {
+function PriceRows({ subtotal, deliveryFee, serviceFee = 0, total, showService = false, pricing = {} }) {
   return (
     <div className="space-y-3 px-6 text-[16px]">
       <div className="flex items-center justify-between">
@@ -586,6 +588,9 @@ function PriceRows({ subtotal, deliveryFee, serviceFee = 0, total, showService =
         <span className="flex items-center gap-2 text-[#717680]">Delivery fee <Info size={16} className="rounded-full bg-[#a6abb0] text-white" /></span>
         <span className="font-medium">{currency(deliveryFee)}</span>
       </div>
+      {Number(pricing.mealDiscount) > 0 ? <div className="flex items-center justify-between text-green-700"><span>Monthly meal reward</span><span>−{currency(pricing.mealDiscount)}</span></div> : null}
+      {Number(pricing.deliveryDiscount) > 0 ? <div className="flex items-center justify-between text-green-700"><span>Free delivery reward</span><span>−{currency(pricing.deliveryDiscount)}</span></div> : null}
+      {Number(pricing.pointsRedeemed) > 0 ? <div className="flex items-center justify-between text-green-700"><span>Points redeemed</span><span>−{currency(pricing.pointsRedeemed)}</span></div> : null}
       {showService ? (
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-2 text-[#717680]">Taxes & Other fees <Info size={16} className="rounded-full bg-[#a6abb0] text-white" /></span>
@@ -1149,6 +1154,8 @@ export default function PublicPortal() {
   const [reservation, setReservation] = useState(emptyReservationForm);
   const [promotionForm, setPromotionForm] = useState(emptyPromotionForm);
   const [submitting, setSubmitting] = useState(false);
+  const [usePoints, setUsePoints] = useState(false);
+  const [useMonthlyReward, setUseMonthlyReward] = useState(false);
   const [promotionImageUploading, setPromotionImageUploading] = useState(false);
   const [promotionUploadProgress, setPromotionUploadProgress] = useState(0);
   const [promotionUploadStatus, setPromotionUploadStatus] = useState('');
@@ -1197,7 +1204,14 @@ export default function PublicPortal() {
   const subtotal = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
   const deliveryFee = fulfillment === 'delivery' ? Number(settings.deliveryFee || 0) : 0;
   const serviceFee = 0;
-  const grandTotal = subtotal + deliveryFee + serviceFee;
+  const pointsBalance = Number(customer?.points || 0);
+  const loyaltyPricing = loyaltyQuote({
+    subtotal,
+    deliveryFee,
+    points: usePoints && pointsBalance >= loyaltyRules.minimumRedemption ? pointsBalance : 0,
+    useMonthlyReward
+  });
+  const grandTotal = loyaltyPricing.total + serviceFee;
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const activeOrderCount = activeOrders.filter((order) => !['DELIVERED', 'CANCELLED'].includes(order.status)).length;
   const orderStatusOptions = ['ALL', ...Array.from(new Set(activeOrders.map((order) => order.status || 'PENDING')))];
@@ -1307,6 +1321,7 @@ export default function PublicPortal() {
     try {
       const response = await endpoints.publicCustomerOrders(customerId);
       setActiveOrders(response.data.items || []);
+      if (response.data.customer) saveCustomerSession(response.data.customer);
     } catch {
       // Keep local order history if the customer order endpoint is unavailable.
     }
@@ -1505,6 +1520,8 @@ export default function PublicPortal() {
           }
         })
       );
+      const newlyDelivered = refreshed.some((latest) => latest.status === 'DELIVERED'
+        && activeOrdersRef.current.find((order) => order.id === latest.id)?.status !== 'DELIVERED');
 
       const nextOrders = activeOrdersRef.current.map((order) => {
         const latest = refreshed.find((item) => item.id === order.id);
@@ -1519,12 +1536,13 @@ export default function PublicPortal() {
 
       activeOrdersRef.current = nextOrders;
       setActiveOrders(nextOrders);
+      if (newlyDelivered && customer?.id) loadCustomerOrders(customer.id);
     };
 
     refreshOrderStatuses();
     const timer = window.setInterval(refreshOrderStatuses, 20000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [customer?.id]);
 
   useEffect(() => {
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
@@ -1694,7 +1712,7 @@ export default function PublicPortal() {
         deliveryNote: [orderForm.deliveryNote, ...cart.filter(item => item.note).map(item => `${item.name}: ${item.note}`)].filter(Boolean).join('\n'),
         deliveryAddress: fulfillment === 'delivery' ? orderForm.deliveryAddress : 'Reserve onsite'
       };
-      const signature = JSON.stringify({ cart, submittedCustomer, fulfillment });
+      const signature = JSON.stringify({ cart, submittedCustomer, fulfillment, pointsToRedeem: loyaltyPricing.pointsRedeemed, useMonthlyReward });
       if (!orderAttemptRef.current) { try { orderAttemptRef.current = JSON.parse(sessionStorage.getItem('chopasap_order_attempt')); } catch {} }
       if (orderAttemptRef.current?.signature !== signature) orderAttemptRef.current = { signature, requestId: newOrderRequestId() };
       try { sessionStorage.setItem('chopasap_order_attempt', JSON.stringify(orderAttemptRef.current)); } catch {}
@@ -1704,6 +1722,8 @@ export default function PublicPortal() {
         ...submittedCustomer,
         customerId: customer?.id,
         deliveryFee,
+        pointsToRedeem: loyaltyPricing.pointsRedeemed,
+        useMonthlyReward,
         items: cart.map(({ menuItemId, quantity, variationName }) => ({ menuItemId, quantity, variationName }))
       });
       savedOrder = response.data;
@@ -1729,6 +1749,8 @@ export default function PublicPortal() {
         ...current
       ]);
       setCart([]);
+      setUsePoints(false);
+      setUseMonthlyReward(false);
       setCheckoutStep('success');
       setOrderForm((current) => ({
         ...emptyOrderForm,
@@ -2175,6 +2197,7 @@ export default function PublicPortal() {
                       );
                     })}
                   </div>
+                  <div className="px-5 pb-5 sm:px-7"><LoyaltyCard customer={customer} /></div>
                   <div className="border-t border-[#edf0f2] px-5 pb-5 sm:px-7 sm:pb-7">
                     <div className="rounded-2xl bg-[#400070] p-4 text-white">
                       <div className="flex items-center justify-between gap-4">
@@ -2603,7 +2626,8 @@ export default function PublicPortal() {
                   <Plus size={16} /> Add more items
                 </button>
               </div>
-              <PriceRows subtotal={subtotal} deliveryFee={deliveryFee} serviceFee={serviceFee} total={grandTotal} showService />
+              {customer ? <div className="px-4"><LoyaltyCard customer={customer} usePoints={usePoints} setUsePoints={setUsePoints} useMonthlyReward={useMonthlyReward} setUseMonthlyReward={setUseMonthlyReward} pricing={loyaltyPricing} disabled={submitting} /></div> : null}
+              <PriceRows subtotal={subtotal} deliveryFee={deliveryFee} serviceFee={serviceFee} total={grandTotal} showService pricing={loyaltyPricing} />
               <div className="mt-7 px-6"><p className="mb-3 text-sm text-stone-500">Your order is saved with ChopASAP first. WhatsApp opens a prepared message for you to send and finalize arrangements.</p>
                 <RedButton className="w-full rounded-md" disabled={submitting || !settings.publicOrdering || !cart.length}>
                   {submitting ? 'Saving your order?' : 'Place Order & Continue to WhatsApp'}

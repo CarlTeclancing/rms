@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { validateOrderInput, configuredDeliveryFee, orderIdentity } from '../src/services/orderValidation.service.js';
 import { buildSaleRowsAndDeductions, applyStockDeductions } from '../src/services/stock.service.js';
 import { savedOrderMessage, orderWhatsAppUrl } from '../../shared/orderExperience.js';
+import { loyaltyMonth, loyaltyQuote, loyaltyRules } from '../../shared/loyalty.js';
+import { reserveLoyalty, settleOrderLoyalty } from '../src/services/loyalty.service.js';
 import { signCustomerSession, readCustomerSession, customerSession } from '../src/middleware/customerSession.js';
 
 const body = () => ({ customerName: 'Test buyer', customerPhone: '+237600000000', deliveryAddress: 'Test address', fulfillment: 'delivery', requestId: 'test-request-123456789', items: [{ menuItemId: 'meal-1', quantity: 2 }] });
@@ -20,6 +22,55 @@ test('fees come from administrator settings, not client totals', () => {
   assert.equal(configuredDeliveryFee({ ...body(), deliveryFee: -10000 }, { deliveryFee: 500 }), 500);
   assert.equal(configuredDeliveryFee({ ...body(), fulfillment: 'onsite' }, { deliveryFee: 500 }), 0);
   assert.equal(configuredDeliveryFee({ deliveryAddress: 'Reserve onsite' }, { deliveryFee: 500 }), 0);
+});
+
+test('loyalty month boundaries follow Cameroon time and reset monthly progress', () => {
+  assert.equal(loyaltyMonth(new Date('2026-03-31T22:59:59.000Z')).key, '2026-03');
+  assert.equal(loyaltyMonth(new Date('2026-03-31T23:00:00.000Z')).key, '2026-04');
+  assert.equal(loyaltyRules.monthlyTarget, 10);
+  assert.equal(loyaltyRules.pointsPerOrder, 50);
+});
+
+test('loyalty pricing caps the monthly meal reward and applies points at one FCFA each', () => {
+  assert.deepEqual(loyaltyQuote({ subtotal: 3500, deliveryFee: 1000, points: 1000, useMonthlyReward: true }), {
+    mealDiscount: 2000, deliveryDiscount: 1000, pointsRedeemed: 1000, total: 500
+  });
+  assert.deepEqual(loyaltyQuote({ subtotal: 1500, deliveryFee: 0, points: 1000, useMonthlyReward: true }), {
+    mealDiscount: 1500, deliveryDiscount: 0, pointsRedeemed: 0, total: 0
+  });
+});
+
+test('loyalty redemption requires a 1,000-point balance and debits points transactionally', async () => {
+  let balance = 999;
+  const tx = {
+    $queryRaw: async () => [],
+    customer: {
+      findUnique: async () => ({ id: 'customer-1', points: balance }),
+      update: async ({ data }) => { balance += data.points.decrement ? -data.points.decrement : data.points.increment; return { id: 'customer-1', points: balance }; }
+    }
+  };
+  await assert.rejects(reserveLoyalty(tx, 'customer-1', 'order-1', { subtotal: 2000, deliveryFee: 500, pointsToRedeem: 1 }), { statusCode: 422 });
+  balance = 1500;
+  const quote = await reserveLoyalty(tx, 'customer-1', 'order-1', { subtotal: 2000, deliveryFee: 500, pointsToRedeem: 1000 });
+  assert.equal(quote.total, 1500);
+  assert.equal(balance, 500);
+});
+
+test('delivered orders award 50 points and increment monthly progress once', async () => {
+  let balance = 10;
+  let completionTimestamp = null;
+  let monthUpdates = 0;
+  const tx = {
+    $queryRaw: async () => [],
+    onlineOrder: { update: async ({ data }) => { completionTimestamp = data.loyaltyCompletedAt; } },
+    customer: { update: async ({ data }) => { balance += data.points.increment; } },
+    customerLoyaltyMonth: { upsert: async () => { monthUpdates++; } }
+  };
+  const order = { id: 'order-1', customerId: 'customer-1', loyaltyCompletedAt: null, status: 'PENDING' };
+  await settleOrderLoyalty(tx, order, 'DELIVERED', new Date('2026-03-15T12:00:00.000Z'));
+  await settleOrderLoyalty(tx, { ...order, loyaltyCompletedAt: completionTimestamp }, 'DELIVERED');
+  assert.equal(balance, 60);
+  assert.equal(monthUpdates, 1);
 });
 
 test('retries share one reference and changed order content has a different fingerprint', () => {
@@ -70,9 +121,15 @@ test('order handler commits before optional notifications; replay and admin read
   const saved = new Map(); let committed = false; let creations = 0;
   const originals = { transaction: prisma.$transaction, find: prisma.onlineOrder.findUnique, list: prisma.onlineOrder.findMany, settings: prisma.appSettings.findUnique, notify: prisma.notification.create };
   const tx = {
-    customer: { findUnique: async ({ where }) => where.referralCode ? null : customer, upsert: async () => customer, update: async () => customer },
+    $queryRaw: async () => [],
+    customer: { findUnique: async ({ where }) => where.referralCode ? null : customer, upsert: async () => customer, update: async ({ data }) => { if (data.points?.decrement) customer.points -= data.points.decrement; if (data.points?.increment) customer.points += data.points.increment; return customer; } },
+    customerLoyaltyMonth: { findUnique: async () => null },
     menuItem: { findMany: async () => [meal] },
-    onlineOrder: { create: async ({ data }) => { creations++; const result = { ...data, id: 'order-1', status: 'PENDING', createdAt: new Date(), items: data.items.create.map(row => ({ ...row, id: 'row-1', menuItem: meal })), trackingEvents: [] }; saved.set(data.orderNo, result); return result; }, count: async () => 1 },
+    onlineOrder: {
+      create: async ({ data }) => { creations++; const result = { ...data, id: 'order-1', status: 'PENDING', createdAt: new Date(), items: data.items.create.map(row => ({ ...row, id: 'row-1', menuItem: meal })), trackingEvents: [] }; saved.set(data.orderNo, result); return result; },
+      update: async ({ where, data }) => { const result = [...saved.values()].find(order => order.id === where.id); Object.assign(result, data); return result; },
+      count: async () => 1
+    },
     deliveryTrackingEvent: { create: async ({ data }) => { [...saved.values()][0].trackingEvents.push(data); } }
   };
   prisma.$transaction = async fn => { const result = await fn(tx); committed = true; return result; };
