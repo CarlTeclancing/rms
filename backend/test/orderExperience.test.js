@@ -114,6 +114,109 @@ test('customer sessions cannot access a different account or use forged tokens',
   assert.equal(error.statusCode, 403);
 });
 
+test('public customer order history returns six-item cursor pages', async () => {
+  const { prisma } = await import('../src/config/prisma.js');
+  const { listPublicCustomerOrders } = await import('../src/controllers/public.controller.js');
+  const customer = { id: 'customer-page', name: 'Page buyer', phone: '+237600000001', points: 0 };
+  const originals = {
+    customerLookup: prisma.customer.findUnique,
+    orderLookup: prisma.onlineOrder.findMany,
+    orderCount: prisma.onlineOrder.count,
+    loyaltyMonth: prisma.customerLoyaltyMonth.findUnique
+  };
+  const calls = [];
+  prisma.customer.findUnique = async () => customer;
+  prisma.onlineOrder.findMany = async (args) => {
+    calls.push(args);
+    return args.cursor
+      ? [{ id: 'order-7' }, { id: 'order-8' }]
+      : Array.from({ length: 7 }, (_, index) => ({ id: `order-${index + 1}` }));
+  };
+  prisma.onlineOrder.count = async () => 8;
+  prisma.customerLoyaltyMonth.findUnique = async () => null;
+  const callEndpoint = async (cursor) => {
+    return new Promise((resolve, reject) => listPublicCustomerOrders(
+      { params: { id: customer.id }, query: cursor ? { cursor } : {} },
+      { json: resolve },
+      reject
+    ));
+  };
+  try {
+    const firstPage = await callEndpoint();
+    assert.equal(firstPage.items.length, 6);
+    assert.equal(firstPage.hasMore, true);
+    assert.equal(firstPage.nextCursor, 'order-6');
+    assert.equal(firstPage.customer.orderCount, 8);
+
+    const secondPage = await callEndpoint(firstPage.nextCursor);
+    assert.deepEqual(secondPage.items.map((order) => order.id), ['order-7', 'order-8']);
+    assert.equal(secondPage.hasMore, false);
+    assert.deepEqual(calls[1].cursor, { id: 'order-6' });
+    assert.equal(calls[1].skip, 1);
+  } finally {
+    prisma.customer.findUnique = originals.customerLookup;
+    prisma.onlineOrder.findMany = originals.orderLookup;
+    prisma.onlineOrder.count = originals.orderCount;
+    prisma.customerLoyaltyMonth.findUnique = originals.loyaltyMonth;
+  }
+});
+
+test('public customer notifications return six-item cursor pages', async () => {
+  const { prisma } = await import('../src/config/prisma.js');
+  const { listPublicCustomerNotifications } = await import('../src/controllers/public.controller.js');
+  const customer = { id: 'customer-notifications', phone: '+237600000002' };
+  const originalCustomerLookup = prisma.customer.findUnique;
+  const originalNotificationLookup = prisma.notification.findMany;
+  let query;
+  prisma.customer.findUnique = async () => customer;
+  prisma.notification.findMany = async (args) => {
+    query = args;
+    return Array.from({ length: 7 }, (_, index) => ({
+      id: `notification-${index + 1}`,
+      onlineOrder: { id: 'order-1', orderNo: 'WEB-1' }
+    }));
+  };
+  try {
+    const response = await new Promise((resolve, reject) => listPublicCustomerNotifications(
+      { params: { id: customer.id }, query: {} },
+      { json: resolve },
+      reject
+    ));
+    assert.equal(query.take, 7);
+    assert.equal(response.items.length, 6);
+    assert.equal(response.items[0].onlineOrder.orderNo, 'WEB-1');
+    assert.equal(response.hasMore, true);
+    assert.equal(response.nextCursor, 'notification-6');
+  } finally {
+    prisma.customer.findUnique = originalCustomerLookup;
+    prisma.notification.findMany = originalNotificationLookup;
+  }
+});
+
+test('public meal view tracking increments and returns the persisted count', async () => {
+  const { prisma } = await import('../src/config/prisma.js');
+  const { recordPublicMealView } = await import('../src/controllers/public.controller.js');
+  const originals = { increment: prisma.menuItem.updateMany, lookup: prisma.menuItem.findUnique };
+  prisma.menuItem.updateMany = async ({ where, data }) => {
+    assert.deepEqual(where, { id: 'meal-view', isAvailable: true });
+    assert.deepEqual(data, { viewCount: { increment: 1 } });
+    return { count: 1 };
+  };
+  prisma.menuItem.findUnique = async () => ({ id: 'meal-view', viewCount: 12 });
+
+  try {
+    const response = await new Promise((resolve, reject) => recordPublicMealView(
+      { params: { menuItemId: 'meal-view' } },
+      { json: resolve },
+      reject
+    ));
+    assert.deepEqual(response, { id: 'meal-view', viewCount: 12 });
+  } finally {
+    prisma.menuItem.updateMany = originals.increment;
+    prisma.menuItem.findUnique = originals.lookup;
+  }
+});
+
 test('order handler commits before optional notifications; replay and admin reads reuse saved data', async () => {
   const { prisma } = await import('../src/config/prisma.js');
   const { createOnlineOrder, listOnlineOrders } = await import('../src/controllers/public.controller.js');

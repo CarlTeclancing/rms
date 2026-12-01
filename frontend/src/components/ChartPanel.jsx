@@ -19,7 +19,7 @@ const baseOptions = {
   maintainAspectRatio: false,
   plugins: {
     legend: { display: false },
-    tooltip: { backgroundColor: '#17211f', padding: 10 }
+    tooltip: { backgroundColor: '#2D0050', padding: 10 }
   },
   scales: {
     x: { grid: { display: false }, ticks: { color: '#78716c' } },

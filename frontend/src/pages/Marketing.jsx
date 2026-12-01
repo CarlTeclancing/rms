@@ -229,7 +229,7 @@ function AnalyticsView({ kpis, items }) {
                   <span>{entry.value}</span>
                 </div>
                 <div className="mt-2 h-3 overflow-hidden rounded-full bg-[#eef8fa]">
-                  <div className="h-full rounded-full bg-[#151923]" style={{ width: `${entry.value ? Math.max(8, (entry.value / maxStatus) * 100) : 0}%` }} />
+                  <div className="h-full rounded-full bg-brand-purple" style={{ width: `${entry.value ? Math.max(8, (entry.value / maxStatus) * 100) : 0}%` }} />
                 </div>
               </div>
             ))}
@@ -388,7 +388,7 @@ export default function Marketing() {
                 <button
                   key={section.id}
                   type="button"
-                  className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-black ${activeSection === section.id ? 'bg-[#151923] text-white' : 'text-[#42495a] hover:bg-[#f7fbfc]'}`}
+                  className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-black ${activeSection === section.id ? 'bg-brand-purple text-white' : 'text-[#42495a] hover:bg-[#f7fbfc]'}`}
                   onClick={() => setActiveSection(section.id)}
                 >
                   <Icon size={17} /> {section.label}

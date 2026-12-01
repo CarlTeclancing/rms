@@ -1020,6 +1020,11 @@ function AppContent() {
   const [splashProducts, setSplashProducts] = useState(() => freshSplashProducts(defaultSplashProducts, 9));
   const [flashSale, setFlashSale] = useState(null);
   const [orders, setOrders] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [ordersHasMore, setOrdersHasMore] = useState(false);
+  const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
+  const [notificationsHasMore, setNotificationsHasMore] = useState(false);
+  const [loadingMoreNotifications, setLoadingMoreNotifications] = useState(false);
   const [activeOrders, setActiveOrders] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [search, setSearch] = useState('');
@@ -1036,7 +1041,19 @@ function AppContent() {
   const [selectedMeal, setSelectedMeal] = useState(null);
   const [recentMealIds, setRecentMealIds] = useState([]);
   const [menuError, setMenuError] = useState('');
-  const openMeal = item => { setSelectedMeal(item); setRecentMealIds(current => [item.id, ...current.filter(id => id !== item.id)].slice(0, 6)); };
+  const ordersCursorRef = useRef(null);
+  const ordersHasMoreRef = useRef(false);
+  const ordersLoadingRef = useRef(false);
+  const notificationsCursorRef = useRef(null);
+  const notificationsHasMoreRef = useRef(false);
+  const notificationsLoadingRef = useRef(false);
+  const openMeal = item => {
+    setSelectedMeal(item);
+    setRecentMealIds(current => [item.id, ...current.filter(id => id !== item.id)].slice(0, 6));
+    api.recordMealView(item.id)
+      .then(({ viewCount }) => setItems(current => current.map(meal => meal.id === item.id ? { ...meal, viewCount } : meal)))
+      .catch(() => Alert.alert('ChopASAP', 'Could not update meal view count.'));
+  };
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutSuccess, setCheckoutSuccess] = useState(null);
   const [checkoutStep, setCheckoutStep] = useState('cart');
@@ -1312,7 +1329,7 @@ function AppContent() {
       const mealId = initialUrlParams.meal;
       if (mealId) {
         const sharedMeal = (menuData.items || []).find((item) => item.id === mealId);
-        if (sharedMeal) setSelectedMeal(sharedMeal);
+        if (sharedMeal) openMeal(sharedMeal);
       }
     } catch (error) {
         console.error('App bootstrap failed:', error);
@@ -1374,38 +1391,69 @@ function AppContent() {
     try {
       const response = await api.customerOrders(customerId);
       setOrders(response.items || []);
+      ordersCursorRef.current = response.nextCursor || null;
+      ordersHasMoreRef.current = Boolean(response.hasMore);
+      setOrdersHasMore(ordersHasMoreRef.current);
       if (response.customer) await saveCustomer(response.customer);
     } catch {
-      setOrders([]);
+      Alert.alert('ChopASAP', 'Could not load your order history.');
     }
   };
-  const openNotification = async (order, notification) => {
+  const loadMoreOrders = async () => {
+    if (!customer?.id || !ordersHasMoreRef.current || ordersLoadingRef.current || !ordersCursorRef.current) return;
+    ordersLoadingRef.current = true;
+    setLoadingMoreOrders(true);
     try {
-      let updatedOrder = order;
+      const response = await api.customerOrders(customer.id, ordersCursorRef.current);
+      setOrders(current => {
+        const existingIds = new Set(current.map(order => order.id));
+        return [...current, ...(response.items || []).filter(order => !existingIds.has(order.id))];
+      });
+      ordersCursorRef.current = response.nextCursor || null;
+      ordersHasMoreRef.current = Boolean(response.hasMore);
+      setOrdersHasMore(ordersHasMoreRef.current);
+    } catch (error) {
+      Alert.alert('ChopASAP', error.message || 'Could not load more orders.');
+    } finally {
+      ordersLoadingRef.current = false;
+      setLoadingMoreOrders(false);
+    }
+  };
+  const loadNotifications = async (customerId = customer?.id, cursor = null, append = false) => {
+    if (!customerId || notificationsLoadingRef.current) return;
+    notificationsLoadingRef.current = true;
+    if (append) setLoadingMoreNotifications(true);
+    try {
+      const response = await api.customerNotifications(customerId, cursor);
+      setNotifications(current => {
+        if (!append) return response.items || [];
+        const existingIds = new Set(current.map(notification => notification.id));
+        return [...current, ...(response.items || []).filter(notification => !existingIds.has(notification.id))];
+      });
+      notificationsCursorRef.current = response.nextCursor || null;
+      notificationsHasMoreRef.current = Boolean(response.hasMore);
+      setNotificationsHasMore(notificationsHasMoreRef.current);
+    } catch (error) {
+      Alert.alert('ChopASAP', error.message || 'Could not load notifications.');
+    } finally {
+      notificationsLoadingRef.current = false;
+      setLoadingMoreNotifications(false);
+    }
+  };
+  const loadMoreNotifications = () => {
+    if (!notificationsHasMoreRef.current || notificationsLoadingRef.current || !notificationsCursorRef.current) return;
+    loadNotifications(customer?.id, notificationsCursorRef.current, true);
+  };
+  const openNotification = async (notification) => {
+    try {
       // Mark the notification as read only if it is unread.
       if (!notification.readAt) {
         await api.markNotificationRead(notification.id);
         const now = new Date().toISOString();
-        updatedOrder = {
-          ...order,
-          notifications: (order.notifications || []).map((item) =>
-            item.id === notification.id
-              ? {
-                  ...item,
-                  readAt: now,
-                 openedAt: now,
-                  clickedAt: now
-                }
-              : item
-          )
-        };
-        setOrders((currentOrders) =>
-          currentOrders.map((item) =>
-            item.id === order.id ? updatedOrder : item
-          )
-        );
+        setNotifications(current => current.map(item => item.id === notification.id ? { ...item, readAt: now, openedAt: now, clickedAt: now } : item));
       }
-    // Close the notifications screen and open its order.
+      if (!notification.onlineOrder?.id) return;
+      const updatedOrder = await api.order(notification.onlineOrder.id);
       setNotificationsOpen(false);
       setSelectedOrder(updatedOrder);
       setTab('orders');
@@ -1416,6 +1464,21 @@ function AppContent() {
       );
     }
   };
+
+  useEffect(() => {
+    if (customer?.id) loadNotifications(customer.id);
+  }, [customer?.id]);
+
+  useEffect(() => {
+    if (notificationsOpen && customer?.id) loadNotifications(customer.id);
+  }, [notificationsOpen, customer?.id]);
+
+  useEffect(() => {
+    if (tab === 'orders' && orderStatusFilter !== 'ALL' && ordersHasMore
+      && !orders.some(order => (order.status || 'PENDING') === orderStatusFilter)) {
+      loadMoreOrders();
+    }
+  }, [tab, orderStatusFilter, orders.length, ordersHasMore, loadMoreOrders]);
 
 
   const loadDriverRequests = async (code = driverCode) => {
@@ -1793,7 +1856,14 @@ function AppContent() {
     setCustomerToken(null);
     setCustomer(null);
     setOrders([]);
+    setNotifications([]);
     setActiveOrders([]);
+    ordersCursorRef.current = null;
+    ordersHasMoreRef.current = false;
+    notificationsCursorRef.current = null;
+    notificationsHasMoreRef.current = false;
+    setOrdersHasMore(false);
+    setNotificationsHasMore(false);
     setCart([]);
     setProfileOpen(false);
     setCustomerForm({ name: '', phone: '', email: '', address: '', profileImageUrl: '', referralCode: '' });
@@ -1877,10 +1947,11 @@ function AppContent() {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshApp} colors={[brandRed]} tintColor={brandRed} />}
             scrollEventThrottle={200}
             onScroll={({ nativeEvent }) => {
-              if (tab !== 'home') return;
               const distanceFromBottom = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y;
-              if (distanceFromBottom < 280) {
+              if (tab === 'home' && distanceFromBottom < 280) {
                 setHomeCategoryLimit((current) => current + 2);
+              } else if (tab === 'orders' && distanceFromBottom < 280) {
+                loadMoreOrders();
               }
             }}
           >
@@ -1951,6 +2022,7 @@ function AppContent() {
             {tab === 'home' ? (
               <HomeView
                 items={filteredItems}
+                popularItems={items}
                 menuCategories={menuCategories}
                 categoryLimit={homeCategoryLimit}
                 favorites={favorites}
@@ -1977,9 +2049,9 @@ function AppContent() {
               />
             ) : null}
             {tab === 'home' && recentMealIds.length > 0 ? <View style={styles.section}><Text style={styles.sectionTitle}>Recently viewed</Text><View style={styles.mealGrid}>{recentMealIds.map(id => items.find(item => item.id === id)).filter(Boolean).slice(0, 4).map(item => <MealCard key={item.id} item={item} favorite={favorites.includes(item.id)} onOpen={openMeal} onFavorite={toggleFavorite} />)}</View></View> : null}
-            {tab === 'meals' ? <MealsView title={t(language, 'meals')} items={filteredItems} favorites={favorites} onOpen={setSelectedMeal} onFavorite={toggleFavorite} onShare={shareMeal} language={language} /> : null}
-            {tab === 'favorites' ? <MealsView title={t(language, 'favorites')} items={favoriteItems} favorites={favorites} onOpen={setSelectedMeal} onFavorite={toggleFavorite} onShare={shareMeal} language={language} /> : null}
-            {tab === 'orders' ? <OrdersView orders={orders} activeOrders={activeOrders} language={language} statusFilter={orderStatusFilter} onFilter={setOrderStatusFilter} onOpen={setSelectedOrder} /> : null}
+            {tab === 'meals' ? <MealsView title={t(language, 'meals')} items={filteredItems} favorites={favorites} onOpen={openMeal} onFavorite={toggleFavorite} onShare={shareMeal} language={language} /> : null}
+            {tab === 'favorites' ? <MealsView title={t(language, 'favorites')} items={favoriteItems} favorites={favorites} onOpen={openMeal} onFavorite={toggleFavorite} onShare={shareMeal} language={language} /> : null}
+            {tab === 'orders' ? <OrdersView orders={orders} activeOrders={activeOrders} language={language} statusFilter={orderStatusFilter} onFilter={setOrderStatusFilter} onOpen={setSelectedOrder} hasMore={ordersHasMore} loadingMore={loadingMoreOrders} /> : null}
             {tab === 'support' ? <SupportView settings={settings} language={language} onReserve={() => setReservationOpen(true)} onPromote={() => setPromotionOpen(true)} /> : null}
           </View>
           </ScrollView>
@@ -2070,22 +2142,19 @@ function AppContent() {
       </Pressable>
     </View>
 
-    <ScrollView contentContainerStyle={styles.checkoutBody}>
-      {orders.flatMap(order =>
-        (order.notifications || []).map(notification => ({
-          order,
-          notification
-        }))
-      ).length > 0 ? (
-        orders.flatMap(order =>
-          (order.notifications || []).map(notification => ({
-            order,
-            notification
-          }))
-        ).map(({ order, notification }) => (
+    <ScrollView
+      contentContainerStyle={styles.checkoutBody}
+      scrollEventThrottle={200}
+      onScroll={({ nativeEvent }) => {
+        const distanceFromBottom = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y;
+        if (distanceFromBottom < 180) loadMoreNotifications();
+      }}
+    >
+      {notifications.length > 0 ? (
+        notifications.map((notification) => (
           <Pressable
             key={notification.id}
-            onPress={() => openNotification(order, notification)}
+            onPress={() => openNotification(notification)}
             style={[
               styles.card,
               {
@@ -2144,7 +2213,7 @@ function AppContent() {
                          marginTop: 8
                        }}
                      >
-                       Order {order.orderNo || ''}
+                       {notification.onlineOrder?.orderNo ? `Order ${notification.onlineOrder.orderNo}` : ''}
                      </Text>
                     </Pressable>
                   ))
@@ -2153,6 +2222,12 @@ function AppContent() {
                    No notifications yet.
                   </Text>
                 )}
+                {loadingMoreNotifications ? <ActivityIndicator color={brandRed} /> : null}
+                {!loadingMoreNotifications && notificationsHasMore ? (
+                  <Pressable style={styles.secondaryButton} onPress={loadMoreNotifications}>
+                    <Text style={styles.secondaryButtonText}>Load more notifications</Text>
+                  </Pressable>
+                ) : null}
               </ScrollView>
             </SafeAreaView>
           </Modal>
@@ -2284,7 +2359,7 @@ function groupMealsByCategory(items, categories = []) {
   }, seededGroups);
 }
 
-function HomeView({ items, menuCategories, favorites, promotions, marketing, flashSale, language, onOpen, onFavorite, onShare, onFlashSale, onCampaignAction }) {
+function HomeView({ items, popularItems, menuCategories, favorites, promotions, marketing, flashSale, language, onOpen, onFavorite, onShare, onFlashSale, onCampaignAction }) {
  const visibleItems = items;
   const campaigns = [...(marketing?.banners || []), ...(marketing?.hero ? [marketing.hero] : []), ...(marketing?.items || []).filter(item => customerFacingMarketingTypes.includes(item.type))].filter((item,index,all) => item?.id && all.findIndex(other => other.id === item.id) === index);
   const slides = [...campaigns, ...promotions];
@@ -2310,11 +2385,49 @@ function HomeView({ items, menuCategories, favorites, promotions, marketing, fla
         )}<Text style={styles.cardCopy}> {name === 'all' ? 'All Meals' : name}</Text></View>
       ))}
     </ScrollView> 
+    <PopularMealSections items={popularItems || items} onOpen={onOpen} />
     {flashSale && <Pressable style={styles.flashBanner} onPress={onFlashSale}><Ionicons name="pricetag-outline" size={22} color={brandRed} /><View style={{ flex: 1 }}><Text style={styles.cardTitle}>{flashSale.title}</Text><Text style={styles.cardCopy}>{flashSale.description || 'View this onsite offer'}</Text></View></Pressable>}
     <View style={styles.sectionHeaderRow}><Text style={styles.pageTitle}>Today's menu</Text><Text style={styles.cardCopy}>{visibleItems.length} meals</Text></View>
     <View style={styles.mealGrid}>{visibleItems.map(item => <MealCard key={item.id} item={item} favorite={favorites.includes(item.id)} onOpen={onOpen} onFavorite={onFavorite} onShare={onShare} />)}</View>
     {!visibleItems.length && <Text style={styles.emptyText}>No meals match your search. Try another category or clear your search.</Text>}
   </View>;
+}
+
+function PopularMealSections({ items, onOpen }) {
+  if (!items.length) return null;
+  const sections = [
+    { title: 'Most ordered meals', field: 'orderCount', icon: 'cart-outline', label: 'orders' },
+    { title: 'Most viewed meals', field: 'viewCount', icon: 'eye-outline', label: 'views' }
+  ];
+  return sections.map(section => {
+    const ranked = [...items]
+      .sort((a, b) => Number(b[section.field] || 0) - Number(a[section.field] || 0) || Number(b.orderCount || 0) - Number(a.orderCount || 0))
+      .slice(0, 6);
+    const total = ranked.reduce((sum, item) => sum + Number(item[section.field] || 0), 0);
+    return (
+      <View key={section.field} style={styles.popularSection}>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>{section.title}</Text>
+          <Text style={styles.sectionCount}>{total} {section.label}</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.popularRail}>
+          {ranked.map(item => (
+            <Pressable key={item.id} style={styles.popularMealCard} onPress={() => onOpen(item)}>
+              <View>
+                <Image source={imageSource(item.imageUrl, fallbackImage)} style={styles.popularMealImage} />
+                <View style={styles.popularBadges}>
+                  <View style={styles.popularBadge}><Ionicons name="cart-outline" size={12} color="#171B25" /><Text style={styles.popularBadgeText}>{Number(item.orderCount || 0)}</Text></View>
+                  <View style={styles.popularBadge}><Ionicons name="eye-outline" size={12} color="#171B25" /><Text style={styles.popularBadgeText}>{Number(item.viewCount || 0)}</Text></View>
+                </View>
+              </View>
+              <Text style={styles.relatedMealName} numberOfLines={2}>{item.name}</Text>
+              <Text style={styles.relatedMealPrice}>{fcfa(item.price)}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    );
+  });
 }
 
 function PromotionCarousel({ slides, onAction }) {
@@ -2481,7 +2594,7 @@ function FeaturedMealCard({ item, favorite, onOpen, onFavorite, onShare }) {
   );
 }
 
-function OrdersView({ orders, activeOrders, language, statusFilter, onFilter, onOpen }) {
+function OrdersView({ orders, activeOrders, language, statusFilter, onFilter, onOpen, hasMore, loadingMore }) {
   const mergedOrders = [
     ...activeOrders,
     ...orders.filter((order) => !activeOrders.some((active) => active.id === order.id))
@@ -2512,6 +2625,7 @@ function OrdersView({ orders, activeOrders, language, statusFilter, onFilter, on
           <Text style={styles.orderMeta}>{order.deliveryAddress}</Text>
         </Pressable>
       )) : <Text style={styles.emptyText}>{mergedOrders.length ? t(language, 'noOrdersForStatus') : t(language, 'noOrdersYet')}</Text>}
+      {loadingMore ? <ActivityIndicator color={brandRed} style={{ marginVertical: 16 }} /> : hasMore ? <Text style={styles.emptyText}>Scroll to load more orders</Text> : null}
     </View>
   );
 }
@@ -2747,7 +2861,7 @@ function ProfileView({ customer, customerForm, setCustomerForm, language, choose
         <Text style={styles.rankLabel}>{rank.title}</Text>
         <Text style={styles.rankCopy}>{rank.next}</Text>
       </View>
-      <LoyaltyCard customer={customer} />
+      <LoyaltyCard customer={customer} collapsible />
       <View style={styles.accountLinks}>{[['favorites','heart-outline','Favourites'],['support','headset-outline','Contact support'],['orders','receipt-outline','Order history'],['notifications','notifications-outline','Notifications']].map(([id,icon,label]) => <Pressable key={id} style={styles.accountLink} onPress={() => onNavigate(id)}><Ionicons name={icon} size={20} color={brandRed} /><Text style={styles.cardTitle}>{label}</Text><Ionicons name="chevron-forward" size={18} color={tokens.colors.muted} /></Pressable>)}</View>
       <View style={styles.segment}>
         <Pressable style={[styles.segmentButton, profileTab === 'referral' && styles.segmentActive]} onPress={() => setProfileTab('referral')}>
@@ -3178,6 +3292,13 @@ const styles = StyleSheet.create({
   marginHorizontal: 8,
   marginBottom: 10,
   },
+  popularSection: { marginTop: 16 },
+  popularRail: { gap: 12, paddingVertical: 10, paddingRight: 16 },
+  popularMealCard: { width: 160, padding: 0, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#D1D5DB', marginBottom: 10, overflow: 'hidden' },
+  popularMealImage: { width: '100%', height: 100 },
+  popularBadges: { position: 'absolute', top: 6, left: 6, right: 6, flexDirection: 'row', justifyContent: 'space-between' },
+  popularBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 3, backgroundColor: 'rgba(255,255,255,0.94)' },
+  popularBadgeText: { color: '#171B25', fontSize: 10, fontWeight: '700' },
   safe: { flex: 1, backgroundColor: '#F8F9FB', paddingTop: 0 },
   appSafe: { flex: 1, backgroundColor: '#F8F9FB' },
   loader: { flex: 1, backgroundColor: '#fff8ef' },
@@ -3197,7 +3318,7 @@ const styles = StyleSheet.create({
   splashFoodLabel: { marginTop: 7, minHeight: 30, color: '#171B25', fontSize: 10, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
   splashSteamOne: { position: 'absolute', top: 8, left: '43%', width: 10, height: 42, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.72)', transform: [{ rotate: '-14deg' }] },
   splashSteamTwo: { position: 'absolute', top: 18, left: '52%', width: 8, height: 34, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.6)', transform: [{ rotate: '12deg' }] },
-  splashRouteBox: { borderRadius: 24, backgroundColor: '#171B25', padding: 16, gap: 12 },
+  splashRouteBox: { borderRadius: 24, backgroundColor: tokens.colors.primaryDark, padding: 16, gap: 12 },
   splashRouteRail: { height: 42, justifyContent: 'center' },
   splashRouteFill: { height: 5, borderRadius: 5, backgroundColor: '#2fbf71' },
   splashScooter: { position: 'absolute', left: 8, width: 38, height: 38, borderRadius: 19, backgroundColor: brandRed, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#fff' },
@@ -3423,7 +3544,7 @@ appliedFilterRow: {
   promotionHeroText: { flex: 1, paddingVertical: 8, paddingLeft: 10, paddingRight: 8, justifyContent: 'center' },
   promotionHeroTitle: { color: '#171B25', fontSize: 20, lineHeight: 28, fontWeight: '600' },
   promotionHeroCopy: { marginTop: 8, color: '#717680', fontSize: 14, lineHeight: 21, fontWeight: '700' },
-  promotionHeroCta: { marginTop: 6, alignSelf: 'flex-start', height: 24, borderRadius: 12, backgroundColor: '#171B25', paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  promotionHeroCta: { marginTop: 6, alignSelf: 'flex-start', height: 24, borderRadius: 12, backgroundColor: tokens.colors.primaryDark, paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', gap: 3 },
   promotionHeroCtaText: { color: '#fff', fontSize: 11, fontWeight: '600' },
   promotionHeroMedia: { width: 100, backgroundColor: '#ffe6a3', alignItems: 'center', justifyContent: 'center' },
   promotionHeroImage: { width: '100%', height: '100%' },
@@ -3503,7 +3624,7 @@ appliedFilterRow: {
   supportCard: { backgroundColor: '#fff', borderRadius: 24, padding: 22, alignItems: 'center', gap: 10 },
   supportTitle: { fontSize: 18, fontWeight: '600', color: '#171B25' },
   supportText: { color: '#737373', fontWeight: '600' },
-  profileHeader: { backgroundColor: '#400070', borderRadius: 24, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  profileHeader: { backgroundColor: tokens.colors.primaryDark, borderRadius: 24, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 76, height: 76, borderRadius: 22 },
   avatarFallback: { width: 76, height: 76, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   avatarEditBadge: { position: 'absolute', right: -5, bottom: -5, width: 28, height: 28, borderRadius: 14, backgroundColor: brandRed, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#171B25' },
@@ -3516,7 +3637,7 @@ appliedFilterRow: {
   statPill: { flex: 1, alignItems: 'center', backgroundColor: '#fff', borderRadius: 18, padding: 12 },
   statValue: { marginTop: 5, fontSize: 22, fontWeight: '600', color: '#171B25' },
   statLabel: { fontSize: 12, color: '#737373', fontWeight: '600', textTransform: 'uppercase' },
-  rankCard: { marginTop: 12, backgroundColor: '#400070', borderRadius: 18, padding: 14 , marginBottom:12},
+  rankCard: { marginTop: 12, backgroundColor: tokens.colors.primaryDark, borderRadius: 18, padding: 14 , marginBottom:12},
   rankLabel: { color: '#fff', fontWeight: '600' },
   rankCopy: { color: 'rgba(255,255,255,0.68)', marginTop: 4, fontWeight: '700' },
   segment: { flexDirection: 'row', backgroundColor: '#edf0f2', borderRadius: 18, padding: 4, marginTop: 14, gap: 4 },
@@ -3588,7 +3709,7 @@ appliedFilterRow: {
   cartImage: { width: 56, height: 56, borderRadius: 14 },
   cartInfo: { flex: 1 },
   cartName: { fontWeight: '600', color: '#171B25' },
-  totalBox: { backgroundColor: '#171B25', borderRadius: 18, padding: 16, gap: 8 },
+  totalBox: { backgroundColor: tokens.colors.primaryDark, borderRadius: 18, padding: 16, gap: 8 },
   totalLine: { color: 'rgba(255,255,255,0.72)', fontWeight: '700' },
   totalValue: { color: '#fff', fontWeight: '600', fontSize: 18 },
   flashBanner: { marginBottom: 12, borderRadius: 20, backgroundColor: '#fff4d7', borderWidth: 1, borderColor: '#ffd08a', padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -3614,7 +3735,7 @@ appliedFilterRow: {
   promotionTile: { width: 230, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: '#edf0f2', overflow: 'hidden', paddingBottom: 12 },
   promotionTileImage: { width: '100%', height: 106 },
   promotionTileFallback: { height: 106, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff1ca' },
-  orderDetailSummary: { backgroundColor: '#171B25', borderRadius: 22, padding: 18, gap: 6 },
+  orderDetailSummary: { backgroundColor: tokens.colors.primaryDark, borderRadius: 22, padding: 18, gap: 6 },
   orderDetailNo: { color: '#fff', fontSize: 22, fontWeight: '600' },
   trackingCard: { borderRadius: 22, backgroundColor: '#fff', padding: 14, gap: 12, borderWidth: 1, borderColor: '#e2edf0' },
   trackingHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
@@ -3625,7 +3746,7 @@ appliedFilterRow: {
   mapPreview: { height: 150, borderRadius: 18, backgroundColor: '#F8F9FB', overflow: 'hidden', justifyContent: 'center' },
   routeLine: { position: 'absolute', left: 44, right: 44, height: 4, borderRadius: 4, backgroundColor: '#2fbf71', transform: [{ rotate: '-14deg' }] },
   mapMarker: { position: 'absolute', width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#fff' },
-  restaurantMarker: { left: 22, top: 82, backgroundColor: '#171B25' },
+  restaurantMarker: { left: 22, top: 82, backgroundColor: tokens.colors.primaryDark },
   driverMarker: { left: '48%', top: 58, backgroundColor: brandRed },
   customerMarker: { right: 24, top: 42, backgroundColor: '#2fbf71' },
   trackingStats: { flexDirection: 'row', gap: 8 },
@@ -3674,7 +3795,7 @@ appliedFilterRow: {
   switchAccountButton: { marginTop: 12, minHeight: 46, borderRadius: 16, borderWidth: 1, borderColor: '#ffd5d7', backgroundColor: '#fff8f8', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
   switchAccountText: { color: brandRed, fontSize: 12, fontWeight: '600' },
   flashModal: { width: '100%', maxWidth: 380, borderRadius: 26, backgroundColor: '#fff', padding: 22, alignItems: 'center', gap: 12 },
-  codeBox: { width: '100%', borderRadius: 18, backgroundColor: '#171B25', color: '#fff', textAlign: 'center', padding: 16, fontSize: 24, fontWeight: '600', letterSpacing: 1 },
+  codeBox: { width: '100%', borderRadius: 18, backgroundColor: tokens.colors.primaryDark, color: '#fff', textAlign: 'center', padding: 16, fontSize: 24, fontWeight: '600', letterSpacing: 1 },
   linkButton: { minHeight: 42, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   linkButtonText: { color: '#717680', fontWeight: '600' },
   uploadCard: { backgroundColor: '#fff', borderRadius: 18, padding: 14, alignItems: 'center', justifyContent: 'center', gap: 12, borderWidth: 1, borderColor: '#E5E7EB' },
@@ -3688,7 +3809,7 @@ appliedFilterRow: {
   rewardFab: { position: 'absolute', right: 18, bottom: 92, width: 56, height: 56, borderRadius: 28, backgroundColor: brandRed, alignItems: 'center', justifyContent: 'center', shadowColor: brandRed, shadowOpacity: 0.28, shadowRadius: 18, elevation: 8 },
   rewardOverlay: { flex: 1, backgroundColor: 'rgba(21,25,35,0.45)', justifyContent: 'flex-end' },
   rewardSheet: { maxHeight: '78%', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#fff', overflow: 'hidden' },
-  streakPanel: { marginHorizontal: 16, marginBottom: 4, borderRadius: 18, backgroundColor: '#171B25', padding: 14, overflow: 'hidden' },
+  streakPanel: { marginHorizontal: 16, marginBottom: 4, borderRadius: 18, backgroundColor: tokens.colors.primaryDark, padding: 14, overflow: 'hidden' },
   streakLabel: { color: 'rgba(255,255,255,0.62)', fontSize: 12, fontWeight: '600', textTransform: 'uppercase' },
   streakValue: { marginTop: 2, color: '#fff', fontSize: 24, fontWeight: '600' },
   streakTrack: { marginTop: 12, height: 9, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden' },

@@ -250,6 +250,7 @@ model MenuItem {
   variations        Json               @default("[]")
   imageUrl          String?
   isAvailable       Boolean            @default(true)
+  viewCount         Int                @default(0)
   categoryId        String
   category          MenuCategory       @relation(fields: [categoryId], references: [id])
   recipeIngredients RecipeIngredient[]

@@ -11,6 +11,7 @@ import {
   listDeliveryAgents,
   listDriverDeliveryRequests,
   listMealReviews,
+  listPublicCustomerNotifications,
   listPublicCustomerOrders,
   listOnlineOrders,
   assignDeliveryAgentToOrder,
@@ -18,6 +19,7 @@ import {
   completeDriverDelivery,
   listReservations,
   publicMenu,
+  recordPublicMealView,
   updateDriverLocation,
   updatePublicCustomer,
   upsertPublicCustomer,
@@ -33,6 +35,7 @@ import { authenticate, authorize } from '../middleware/auth.js';
 const router = Router();
 
 router.get('/public/menu', publicMenu);
+router.post('/public/menu/:menuItemId/view', recordPublicMealView);
 router.get('/public/menu/:menuItemId/reviews', listMealReviews);
 router.post(
   '/public/menu/:menuItemId/reviews',
@@ -47,6 +50,7 @@ router.post(
 router.post('/public/customers/session', [body('name').notEmpty(), body('phone').notEmpty(), validate], upsertPublicCustomer);
 router.put('/public/customers/:id', customerSession, updatePublicCustomer);
 router.get('/public/customers/:id/orders', customerSession, listPublicCustomerOrders);
+router.get('/public/customers/:id/notifications', customerSession, listPublicCustomerNotifications);
 router.patch( '/public/customers/notifications/:notificationId/read', customerSession, markCustomerNotificationRead );
 router.get('/public/orders/:id', customerSession, getPublicOnlineOrder);
 router.get('/public/drivers/:code/requests', listDriverDeliveryRequests);

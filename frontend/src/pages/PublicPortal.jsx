@@ -4,6 +4,7 @@ import { loyaltyQuote, loyaltyRules } from '../../../shared/loyalty.js';
 import tokens from '../../../shared/designTokens.json';
 import '../buyer-design.css';
 import MealGreetingSlider from '../components/MealGreetingSlider.jsx';
+import PopularMealSections from '../components/PopularMealSections.jsx';
 import BuyerFilters, { emptyMealFilters } from '../components/BuyerFilters.jsx';
 import {
   Bell,
@@ -419,7 +420,7 @@ function PromotionBanner({ promotion, slides, activeIndex, onPrevious, onNext, o
             <h2 className="mt-1 line-clamp-2 text-xl font-black leading-6 text-[#171B25] sm:text-3xl sm:leading-9">{promotion?.title}</h2>
             <p className="mt-2 max-w-xl text-xs font-semibold leading-5 text-[#6c6250] sm:text-sm">{promotion?.description}</p>
             <button
-              className="mt-4 inline-flex h-9 w-fit items-center gap-2 rounded-full bg-[#171B25] px-4 text-xs font-black text-white shadow-sm"
+              className="mt-4 inline-flex h-9 w-fit items-center gap-2 rounded-full bg-brand-purple px-4 text-xs font-black text-white shadow-sm"
               onClick={() => onAction(promotion)}
             >
               {promotion?.ctaLabel || 'View offer'} <ChevronRight size={15} />
@@ -665,12 +666,12 @@ function FlashSalePopup({ code, open, onClose, onUse }) {
   );
 }
 
-function NotificationPanel({ open, notifications, soundEnabled, permission, onClose, onEnable, onToggleSound }) {
+function NotificationPanel({ open, notifications, soundEnabled, permission, loadingMore, hasMore, onLoadMore, onOpenNotification, onClose, onEnable, onToggleSound }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[75] bg-black/35 px-4 py-5 sm:grid sm:place-items-start sm:justify-items-end sm:p-6">
       <div className="ml-auto w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="bg-[#171B25] p-5 text-white">
+        <div className="bg-brand-purple p-5 text-white">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-black uppercase tracking-wide text-white/60">ChopASAP alerts</p>
@@ -689,9 +690,12 @@ function NotificationPanel({ open, notifications, soundEnabled, permission, onCl
             </button>
           </div>
         </div>
-        <div className="max-h-[60vh] overflow-y-auto p-3">
+        <div className="max-h-[60vh] overflow-y-auto p-3" onScroll={(event) => {
+          const element = event.currentTarget;
+          if (element.scrollHeight - element.scrollTop - element.clientHeight < 120) onLoadMore();
+        }}>
           {notifications.length ? notifications.map((item) => (
-            <div key={item.id} className="mb-2 rounded-2xl border border-[#edf0f2] bg-[#F8F9FB] p-4 last:mb-0">
+            <button type="button" key={item.id} onClick={() => onOpenNotification(item)} className="mb-2 block w-full rounded-2xl border border-[#edf0f2] bg-[#F8F9FB] p-4 text-left last:mb-0">
               <div className="flex items-start gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#fff1ca] text-[var(--brand)]">
                   <Bell size={17} />
@@ -699,13 +703,15 @@ function NotificationPanel({ open, notifications, soundEnabled, permission, onCl
                 <div className="min-w-0">
                   <p className="font-black text-[#171B25]">{item.title}</p>
                   <p className="mt-1 text-sm font-semibold leading-5 text-stone-600">{item.body}</p>
-                  <p className="mt-2 text-xs font-semibold text-stone-400">{item.time || 'Just now'}</p>
+                  <p className="mt-2 text-xs font-semibold text-stone-400">{item.time || (item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Just now')}</p>
                 </div>
               </div>
-            </div>
+            </button>
           )) : (
             <p className="rounded-2xl bg-[#F8F9FB] p-5 text-center text-sm font-semibold text-stone-500">No notifications yet.</p>
           )}
+          {loadingMore ? <p className="p-3 text-center text-xs font-semibold text-stone-500">Loading more…</p> : null}
+          {!loadingMore && hasMore ? <div className="h-2" aria-hidden="true" /> : null}
           </div>
       </div>
     </div>
@@ -793,7 +799,7 @@ function OrderReviewItem({ item, order }) {
       />
       <button
         type="button"
-        className="mt-3 rounded-xl bg-[#171B25] px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+        className="mt-3 rounded-xl bg-brand-purple px-4 py-2 text-xs font-black text-white disabled:opacity-50"
         disabled={saving || submitted}
         onClick={submitReview}
       >
@@ -911,7 +917,7 @@ function OrderDetailView({ order, onBack }) {
           ))}
         </div>
       </div>
-      <div className="mt-5 rounded-2xl bg-[#171B25] p-4 text-white">
+      <div className="mt-5 rounded-2xl bg-brand-purple p-4 text-white">
         <div className="flex items-center justify-between text-sm font-semibold text-white/70">
           <span>Subtotal</span>
           <span>{currency(order.subtotal || 0)}</span>
@@ -1133,6 +1139,7 @@ export default function PublicPortal() {
   const [selectedVariation, setSelectedVariation] = useState('');
   const [mealReviews, setMealReviews] = useState([]);
   const [showAllReviews, setShowAllReviews] = useState(false);
+  const [mealViewCounts, setMealViewCounts] = useState({});
   const [activeOrders, setActiveOrders] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(activeOrdersStorageKey) || '[]');
@@ -1174,7 +1181,18 @@ export default function PublicPortal() {
   const [notifications, setNotifications] = useState([
     { id: 'welcome', title: 'Welcome', body: 'Fresh meals are ready for delivery.', time: 'Now' }
   ]);
+  const [ordersHasMore, setOrdersHasMore] = useState(false);
+  const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
+  const [notificationsHasMore, setNotificationsHasMore] = useState(false);
+  const [loadingMoreNotifications, setLoadingMoreNotifications] = useState(false);
   const activeOrdersRef = useRef(activeOrders);
+  const ordersCursorRef = useRef(null);
+  const ordersHasMoreRef = useRef(false);
+  const ordersLoadingRef = useRef(false);
+  const notificationsCursorRef = useRef(null);
+  const notificationsHasMoreRef = useRef(false);
+  const notificationsLoadingRef = useRef(false);
+  const ordersEndRef = useRef(null);
   const checkoutPromptTimerRef = useRef(null);
   const socketRef = useRef(null);
 
@@ -1321,9 +1339,79 @@ export default function PublicPortal() {
     try {
       const response = await endpoints.publicCustomerOrders(customerId);
       setActiveOrders(response.data.items || []);
+      ordersCursorRef.current = response.data.nextCursor || null;
+      ordersHasMoreRef.current = Boolean(response.data.hasMore);
+      setOrdersHasMore(ordersHasMoreRef.current);
       if (response.data.customer) saveCustomerSession(response.data.customer);
     } catch {
       // Keep local order history if the customer order endpoint is unavailable.
+    }
+  };
+
+  const loadMoreCustomerOrders = async () => {
+    if (!customer?.id || !ordersHasMoreRef.current || ordersLoadingRef.current || !ordersCursorRef.current) return;
+    ordersLoadingRef.current = true;
+    setLoadingMoreOrders(true);
+    try {
+      const response = await endpoints.publicCustomerOrders(customer.id, ordersCursorRef.current);
+      setActiveOrders((current) => {
+        const existingIds = new Set(current.map((order) => order.id));
+        return [...current, ...(response.data.items || []).filter((order) => !existingIds.has(order.id))];
+      });
+      ordersCursorRef.current = response.data.nextCursor || null;
+      ordersHasMoreRef.current = Boolean(response.data.hasMore);
+      setOrdersHasMore(ordersHasMoreRef.current);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not load more orders');
+    } finally {
+      ordersLoadingRef.current = false;
+      setLoadingMoreOrders(false);
+    }
+  };
+
+  const loadCustomerNotifications = async (customerId = customer?.id, cursor = null, append = false) => {
+    if (!customerId || notificationsLoadingRef.current) return;
+    notificationsLoadingRef.current = true;
+    if (append) setLoadingMoreNotifications(true);
+    try {
+      const response = await endpoints.publicCustomerNotifications(customerId, cursor);
+      const pageItems = response.data.items || [];
+      setNotifications((current) => {
+        if (!append) return pageItems;
+        const existingIds = new Set(current.map((item) => item.id));
+        return [...current, ...pageItems.filter((item) => !existingIds.has(item.id))];
+      });
+      notificationsCursorRef.current = response.data.nextCursor || null;
+      notificationsHasMoreRef.current = Boolean(response.data.hasMore);
+      setNotificationsHasMore(notificationsHasMoreRef.current);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not load notifications');
+    } finally {
+      notificationsLoadingRef.current = false;
+      setLoadingMoreNotifications(false);
+    }
+  };
+
+  const loadMoreCustomerNotifications = () => {
+    if (!notificationsHasMoreRef.current || notificationsLoadingRef.current || !notificationsCursorRef.current) return;
+    loadCustomerNotifications(customer?.id, notificationsCursorRef.current, true);
+  };
+
+  const openCustomerNotification = async (item) => {
+    try {
+      if (item.id && !item.readAt) {
+        await endpoints.markCustomerNotificationRead(item.id);
+        const readAt = new Date().toISOString();
+        setNotifications((current) => current.map((notification) => notification.id === item.id ? { ...notification, readAt } : notification));
+      }
+      if (item.onlineOrder?.id) {
+        const response = await endpoints.publicOnlineOrder(item.onlineOrder.id);
+        setSelectedOrder(response.data);
+        setActiveTab('orders');
+        setNotificationPanelOpen(false);
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not open this notification');
     }
   };
 
@@ -1501,6 +1589,21 @@ export default function PublicPortal() {
       .catch(() => loadCustomerOrders(customer.id));
   }, [customer?.id]);
 
+  useEffect(() => {
+    if (customer?.id) loadCustomerNotifications(customer.id);
+  }, [customer?.id]);
+
+  useEffect(() => {
+    if (activeTab !== 'orders' || selectedOrder || !ordersHasMore) return undefined;
+    const sentinel = ordersEndRef.current;
+    if (!sentinel) return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadMoreCustomerOrders();
+    }, { rootMargin: '200px' });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [activeTab, selectedOrder?.id, ordersHasMore, loadingMoreOrders, customer?.id]);
+
   useEffect(() => () => {
     if (checkoutPromptTimerRef.current) window.clearTimeout(checkoutPromptTimerRef.current);
   }, []);
@@ -1577,6 +1680,9 @@ export default function PublicPortal() {
 
   const openMealDetail = (item) => {
     setSelectedMeal(item);
+    endpoints.recordPublicMealView(item.id)
+      .then((response) => setMealViewCounts((current) => ({ ...current, [item.id]: response.data.viewCount })))
+      .catch(() => toast.error('Could not update meal view count'));
     setMealNote('');
     setRecentMealIds(current => { const next = [item.id, ...current.filter(id => id !== item.id)].slice(0, 6); try { localStorage.setItem('chopasap_recent_meals', JSON.stringify(next)); } catch {} return next; });
     setDetailQuantity(1);
@@ -1992,6 +2098,7 @@ export default function PublicPortal() {
                 </section>
 
                 {recentMealIds.length > 0 && <section className="mt-6"><h2 className="mb-4">Recently viewed</h2>{renderMeals(recentMealIds.map(id => items.find(item => item.id === id)).filter(Boolean).slice(0, 4))}</section>}
+                <PopularMealSections items={items.map((item) => ({ ...item, viewCount: mealViewCounts[item.id] ?? item.viewCount }))} onOpen={openMealDetail} />
                 {false && (
                 <section className="mt-5">
                   <div className="mb-2 flex items-center justify-between">
@@ -2084,6 +2191,9 @@ export default function PublicPortal() {
                     </div>
                   )}
                 </div>
+                <div ref={ordersEndRef} className="py-4 text-center text-xs font-semibold text-stone-500" aria-live="polite">
+                  {loadingMoreOrders ? 'Loading more orders…' : ordersHasMore ? 'Scroll to load more orders' : ''}
+                </div>
                   </>
                 )}
               </section>
@@ -2092,7 +2202,7 @@ export default function PublicPortal() {
             {activeTab === 'support' ? (
               <section>
                 <div className="overflow-hidden rounded-3xl bg-white shadow-md">
-                  <div className="bg-[#171B25] px-5 py-6 text-white sm:px-7">
+                  <div className="bg-brand-purple px-5 py-6 text-white sm:px-7">
                     <div className="flex items-start gap-4">
                       <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white text-[var(--brand)]">
                         <MessageCircle size={27} />
@@ -2159,7 +2269,7 @@ export default function PublicPortal() {
             {activeTab === 'profile' ? (
               <section><div className="buyer-account-links"><button onClick={() => setActiveTab('favorites')}><Heart size={20} />Favourites</button><button onClick={() => setActiveTab('support')}><Phone size={20} />Contact support</button><button onClick={() => setActiveTab('orders')}><ClipboardList size={20} />Order history</button><button onClick={() => setNotificationPanelOpen(true)}><Bell size={20} />Notifications</button></div>
                 <div className="overflow-hidden rounded-3xl bg-white shadow-md">
-                  <div className="bg-[#171B25] px-5 py-6 text-white sm:px-7">
+                  <div className="bg-brand-purple px-5 py-6 text-white sm:px-7">
                     <div className="flex items-center gap-4">
                       <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-3xl bg-white/10">
                         {customer?.profileImageUrl ? (
@@ -2197,9 +2307,9 @@ export default function PublicPortal() {
                       );
                     })}
                   </div>
-                  <div className="px-5 pb-5 sm:px-7"><LoyaltyCard customer={customer} /></div>
+                  <div className="px-5 pb-5 sm:px-7"><LoyaltyCard customer={customer} collapsible /></div>
                   <div className="border-t border-[#edf0f2] px-5 pb-5 sm:px-7 sm:pb-7">
-                    <div className="rounded-2xl bg-[#400070] p-4 text-white">
+                    <div className="rounded-2xl bg-brand-purple p-4 text-white">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <p className="text-xs font-black uppercase text-white/55">{tr(language, 'currentRank')}</p>
@@ -2381,6 +2491,10 @@ export default function PublicPortal() {
         notifications={notifications}
         soundEnabled={soundEnabled}
         permission={notificationPermission}
+        loadingMore={loadingMoreNotifications}
+        hasMore={notificationsHasMore}
+        onLoadMore={loadMoreCustomerNotifications}
+        onOpenNotification={openCustomerNotification}
         onClose={() => setNotificationPanelOpen(false)}
         onEnable={enableNotifications}
         onToggleSound={() => setSoundEnabled((current) => !current)}

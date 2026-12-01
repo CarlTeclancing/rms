@@ -286,7 +286,7 @@
     left: 12px;
     bottom: 12px;
     border-radius: 9999px;
-    background: rgba(21, 25, 35, 0.82);
+    background: rgba(45, 0, 80, 0.82);
     padding: 7px 11px;
     color: #fff;
     font-size: 12px;
@@ -328,7 +328,7 @@
     width: min(470px, 92%);
     transform: translateX(-50%);
     border-radius: 30px;
-    background: #151923;
+    background: #2D0050;
     padding: 20px;
     box-shadow: 0 28px 70px rgba(21, 25, 35, 0.18);
   }

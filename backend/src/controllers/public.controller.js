@@ -2,6 +2,7 @@ import { getLoyaltyStatus, reserveLoyalty, settleOrderLoyalty, lockOrderForStatu
 import { signCustomerSession } from '../middleware/customerSession.js';
 import { validateOrderInput, orderIdentity, configuredDeliveryFee } from '../services/orderValidation.service.js';
 import { prisma } from '../config/prisma.js';
+import { Prisma } from '@prisma/client';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/apiError.js';
 import { applyStockDeductions, buildSaleRowsAndDeductions } from '../services/stock.service.js';
@@ -38,7 +39,7 @@ const trackingInclude = {
   items: { include: { menuItem: true } },
   deliveryAgent: true,
   trackingEvents: { orderBy: { createdAt: 'asc' } },
-  notifications: { orderBy: { createdAt: 'desc' }, take: 20 }
+  notifications: { orderBy: { createdAt: 'desc' }, take: 6 }
 };
 
 const statusCopy = (status) => deliveryStatusCopy[status] || [String(status || 'PENDING').replaceAll('_', ' '), 'Order status updated.'];
@@ -175,6 +176,18 @@ export const publicMenu = asyncHandler(async (_req, res) => {
         _count: { _all: true }
       })
     : [];
+  const orderStats = items.length
+    ? await prisma.$queryRaw`
+        SELECT oi."menuItemId",
+          COUNT(DISTINCT oi."onlineOrderId")::INTEGER AS "orderCount",
+          COALESCE(SUM(oi.quantity), 0)::INTEGER AS "quantityOrdered"
+        FROM "OnlineOrderItem" oi
+        JOIN "OnlineOrder" o ON o.id = oi."onlineOrderId"
+        WHERE oi."menuItemId" IN (${Prisma.join(items.map((item) => item.id))})
+          AND o.status <> 'CANCELLED'
+        GROUP BY oi."menuItemId"
+      `
+    : [];
   const summaryByItemId = new Map(reviewStats.map((entry) => [
     entry.menuItemId,
     {
@@ -182,8 +195,32 @@ export const publicMenu = asyncHandler(async (_req, res) => {
       reviewCount: entry._count._all
     }
   ]));
+  const ordersByItemId = new Map(orderStats.map((entry) => [
+    entry.menuItemId,
+    { orderCount: Number(entry.orderCount), quantityOrdered: Number(entry.quantityOrdered) }
+  ]));
 
-  res.json({ items: items.map((item) => serializeMenuItem(item, summaryByItemId.get(item.id))), categories });
+  res.json({
+    items: items.map((item) => ({
+      ...serializeMenuItem(item, summaryByItemId.get(item.id)),
+      orderCount: ordersByItemId.get(item.id)?.orderCount || 0,
+      quantityOrdered: ordersByItemId.get(item.id)?.quantityOrdered || 0
+    })),
+    categories
+  });
+});
+
+export const recordPublicMealView = asyncHandler(async (req, res) => {
+  const result = await prisma.menuItem.updateMany({
+    where: { id: req.params.menuItemId, isAvailable: true },
+    data: { viewCount: { increment: 1 } }
+  });
+  if (!result.count) throw new ApiError(404, 'Meal not found');
+  const item = await prisma.menuItem.findUnique({
+    where: { id: req.params.menuItemId },
+    select: { id: true, viewCount: true }
+  });
+  res.json(item);
 });
 
 export const listMealReviews = asyncHandler(async (req, res) => {
@@ -409,13 +446,48 @@ export const listPublicCustomerOrders = asyncHandler(async (req, res) => {
   const customer = await prisma.customer.findUnique({ where: { id: req.params.id } });
   if (!customer) throw new ApiError(404, 'Customer not found');
 
+  const cursor = req.query.cursor ? { id: String(req.query.cursor) } : undefined;
+  const where = { OR: [{ customerId: customer.id }, { customerPhone: customer.phone }] };
   const orders = await prisma.onlineOrder.findMany({
-    where: { OR: [{ customerId: customer.id }, { customerPhone: customer.phone }] },
+    where,
     include: trackingInclude,
-    orderBy: { createdAt: 'desc' },
-    take: 100
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 7,
+    ...(cursor ? { cursor, skip: 1 } : {})
   });
-  res.json({ items: orders, customer: await serializeCustomer(customer, await prisma.onlineOrder.count({ where: { customerId: customer.id } })) });
+  const hasMore = orders.length > 6;
+  const items = orders.slice(0, 6);
+  res.json({
+    items,
+    hasMore,
+    nextCursor: hasMore ? items[items.length - 1]?.id || null : null,
+    customer: await serializeCustomer(customer, await prisma.onlineOrder.count({ where }))
+  });
+});
+
+export const listPublicCustomerNotifications = asyncHandler(async (req, res) => {
+  const customer = await prisma.customer.findUnique({ where: { id: req.params.id } });
+  if (!customer) throw new ApiError(404, 'Customer not found');
+  const cursor = req.query.cursor ? { id: String(req.query.cursor) } : undefined;
+  const notifications = await prisma.notification.findMany({
+    where: {
+      OR: [
+        { customerId: customer.id },
+        { onlineOrder: { is: { OR: [{ customerId: customer.id }, { customerPhone: customer.phone }] } } }
+      ]
+    },
+    include: { onlineOrder: { select: { id: true, orderNo: true } } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 7,
+    ...(cursor ? { cursor, skip: 1 } : {})
+  });
+  const hasMore = notifications.length > 6;
+  const items = notifications.slice(0, 6);
+  res.json({
+    items,
+    hasMore,
+    nextCursor: hasMore ? items[items.length - 1]?.id || null : null
+  });
 });
 
 export const markCustomerNotificationRead = asyncHandler(async (req, res) => {
@@ -424,7 +496,19 @@ export const markCustomerNotificationRead = asyncHandler(async (req, res) => {
   const result = await prisma.notification.updateMany({
     where: {
       id: req.params.notificationId,
-      customerId: req.customerSession.sub
+      OR: [
+        { customerId: req.customerSession.sub },
+        {
+          onlineOrder: {
+            is: {
+              OR: [
+                { customerId: req.customerSession.sub },
+                { customerPhone: req.customerSession.phone }
+              ]
+            }
+          }
+        }
+      ]
     },
     data: {
       readAt: now,
