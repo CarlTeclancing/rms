@@ -58,6 +58,17 @@ import { useSettings } from '../context/SettingsContext.jsx';
 const fallbackImage = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80';
 const chopasapLogo = '/chopasap-logo.png';
 const brandRed = tokens.colors.primary;
+const categoryIconPaths = {
+  'African': '/icons/african.png',
+  'All Meals': '/icons/all-meals.png',
+  'Breakfast': '/icons/breakfast.png',
+  'Desserts': '/icons/desserts.png',
+  'Drinks': '/icons/drinks.png',
+  'Fruit Juice': '/icons/fruit-juice.png',
+  'Mains': '/icons/mains.png',
+  'Sweet Drinks': '/icons/sweet-drinks.png',
+  'Western': '/icons/western.png'
+};
 const googleMapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 const splashMessages = [
   'Fresh meals from restaurants near you.',
@@ -150,6 +161,14 @@ const translations = {
     referralPending: 'Referral code will appear after your account is ready.',
     successfulReferral: 'successful referral',
     successfulReferrals: 'successful referrals',
+    installApp: 'Install ChopASAP',
+    installAppDescription: 'Add ChopASAP to your home screen for quicker access to meals, orders, and rewards.',
+    installAction: 'Install app',
+    appInstalled: 'App installed',
+    appInstalledDescription: 'ChopASAP is available from your home screen.',
+    installHelpTitle: 'Install ChopASAP',
+    installHelp: 'Open your browser menu or Share menu, choose “Add to Home Screen” or “Install app”, then confirm.',
+    installClose: 'Close',
     share: 'Share',
     language: 'Language',
     updateInfo: 'Update your basic information for faster checkout.',
@@ -192,6 +211,14 @@ const translations = {
     referralPending: 'Le code apparaîtra quand votre compte sera prêt.',
     successfulReferral: 'parrainage réussi',
     successfulReferrals: 'parrainages réussis',
+    installApp: 'Installer ChopASAP',
+    installAppDescription: 'Ajoutez ChopASAP à votre écran d’accueil pour accéder plus rapidement aux repas, commandes et récompenses.',
+    installAction: 'Installer l’application',
+    appInstalled: 'Application installée',
+    appInstalledDescription: 'ChopASAP est disponible depuis votre écran d’accueil.',
+    installHelpTitle: 'Installer ChopASAP',
+    installHelp: 'Ouvrez le menu de votre navigateur ou le menu Partager, choisissez « Ajouter à l’écran d’accueil » ou « Installer l’application », puis confirmez.',
+    installClose: 'Fermer',
     share: 'Partager',
     language: 'Langue',
     updateInfo: 'Mettez à jour vos informations pour commander plus vite.',
@@ -516,24 +543,22 @@ function Modal({ title, open, onClose, children }) {
   );
 }
 
-function InstallAppPrompt({ canInstall, onInstall, onDismiss }) {
+function InstallAppPrompt({ onInstall, onDismiss, language }) {
   return (
     <div className="fixed left-4 right-4 top-4 z-[70] mx-auto max-w-md rounded-xl border border-[#ffd5d7] bg-white p-3 shadow-[0_16px_40px_rgba(17,24,39,0.18)]">
       <div className="flex items-center gap-3">
         <img className="h-11 w-11 rounded-xl object-cover" src={chopasapLogo} alt="ChopASAP" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-black text-[#171B25]">Add ChopASAP to your phone</p>
-          <p className="mt-0.5 text-xs font-semibold text-[#717680]">{canInstall ? 'Install the app for faster meal ordering.' : 'Use your browser menu to add ChopASAP to your home screen.'}</p>
+          <p className="text-sm font-black text-[#171B25]">{tr(language, 'installApp')}</p>
+          <p className="mt-0.5 text-xs font-semibold text-[#717680]">{tr(language, 'installAppDescription')}</p>
         </div>
         <button className="grid h-8 w-8 place-items-center rounded-full bg-stone-100 text-[#171B25]" onClick={onDismiss} aria-label="Dismiss install prompt">
           <X size={16} />
         </button>
       </div>
-      {canInstall ? (
-        <button className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[var(--brand)] text-sm font-black text-white" onClick={onInstall}>
-          <Smartphone size={17} /> Add app
-        </button>
-      ) : null}
+      <button className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[var(--brand)] text-sm font-black text-white" onClick={onInstall}>
+        <Smartphone size={17} /> {tr(language, 'installAction')}
+      </button>
     </div>
   );
 }
@@ -1172,6 +1197,10 @@ export default function PublicPortal() {
   const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
   const [installPrompt, setInstallPrompt] = useState(null);
   const [showInstallPrompt, setShowInstallPrompt] = useState(false);
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const [isAppInstalled, setIsAppInstalled] = useState(() => (
+    window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+  ));
   const [flashSaleOpen, setFlashSaleOpen] = useState(false);
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
   const [rewardPanelOpen, setRewardPanelOpen] = useState(false);
@@ -1649,19 +1678,32 @@ export default function PublicPortal() {
 
   useEffect(() => {
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-    if (isStandalone || localStorage.getItem('chopasap_install_dismissed') === 'true') return undefined;
+    if (isStandalone) {
+      setIsAppInstalled(true);
+      return undefined;
+    }
 
-    const showTimer = window.setTimeout(() => setShowInstallPrompt(true), 1200);
+    const showTimer = localStorage.getItem('chopasap_install_dismissed') === 'true'
+      ? undefined
+      : window.setTimeout(() => setShowInstallPrompt(true), 1200);
     const handleBeforeInstallPrompt = (event) => {
       event.preventDefault();
       setInstallPrompt(event);
       setShowInstallPrompt(true);
     };
+    const handleAppInstalled = () => {
+      setIsAppInstalled(true);
+      setInstallPrompt(null);
+      setShowInstallPrompt(false);
+      localStorage.setItem('chopasap_install_dismissed', 'true');
+    };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
     return () => {
-      window.clearTimeout(showTimer);
+      if (showTimer) window.clearTimeout(showTimer);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
     };
   }, []);
 
@@ -1671,9 +1713,20 @@ export default function PublicPortal() {
   };
 
   const installApp = async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    await installPrompt.userChoice;
+    if (isAppInstalled) return;
+    if (!installPrompt) {
+      setShowInstallPrompt(false);
+      setInstallHelpOpen(true);
+      return;
+    }
+    try {
+      installPrompt.prompt();
+      await installPrompt.userChoice;
+    } catch (error) {
+      console.error('Could not open the app install prompt', error);
+      toast.error('Could not open the install prompt. Use your browser menu to install ChopASAP.');
+      return;
+    }
     setInstallPrompt(null);
     dismissInstallPrompt();
   };
@@ -1695,7 +1748,7 @@ export default function PublicPortal() {
   };
 
   const shareMeal = async (item) => {
-    const url = `${window.location.origin}${window.location.pathname}?meal=${item.id}`;
+    const url = `${window.location.origin}/share/meal/${encodeURIComponent(item.id)}`;
     const text = `Order ${item.name} on ChopASAP`;
     try {
       if (navigator.share) {
@@ -1971,9 +2024,23 @@ export default function PublicPortal() {
     setPromotionOpen(true);
   };
 
-  if (loading && !data) return customer ? <BuyerSkeleton /> : <BuyerSplash />;
-  if (!customer) return <BuyerAuth form={customerForm} saving={customerSaving} onChange={setCustomerForm} onSubmit={submitCustomerSession} items={items} />;
-  if (error || !data) return <EmptyState title="Menu unavailable" message="The ordering portal could not load the menu." onRetry={refetch} />;
+  const installOverlays = (
+    <>
+      <Modal title={tr(language, 'installHelpTitle')} open={installHelpOpen} onClose={() => setInstallHelpOpen(false)}>
+        <div className="space-y-4 pb-2">
+          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#fff1ca] text-[var(--brand)]"><Smartphone size={26} /></div>
+          <p className="text-sm font-semibold leading-6 text-stone-600">{tr(language, 'installHelp')}</p>
+          <button type="button" className="flex h-11 w-full items-center justify-center rounded-xl bg-[var(--brand)] px-4 text-sm font-black text-white" onClick={() => setInstallHelpOpen(false)}>{tr(language, 'installClose')}</button>
+        </div>
+      </Modal>
+      {showInstallPrompt && !isAppInstalled ? <InstallAppPrompt onInstall={installApp} onDismiss={dismissInstallPrompt} language={language} /> : null}
+    </>
+  );
+  const installShellStyle = { '--brand': tokens.colors.primary };
+
+  if (loading && !data) return <div style={installShellStyle} className="buyer-platform min-h-screen">{customer ? <BuyerSkeleton /> : <BuyerSplash />}{installOverlays}</div>;
+  if (!customer) return <div style={installShellStyle} className="buyer-platform min-h-screen"><BuyerAuth form={customerForm} saving={customerSaving} onChange={setCustomerForm} onSubmit={submitCustomerSession} items={items} />{installOverlays}</div>;
+  if (error || !data) return <div style={installShellStyle} className="buyer-platform min-h-screen"><EmptyState title="Menu unavailable" message="The ordering portal could not load the menu." onRetry={refetch} />{installOverlays}</div>;
 
   const renderMeals = (list) => (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
@@ -2000,7 +2067,7 @@ export default function PublicPortal() {
     <div style={{ '--brand': tokens.colors.primary, '--header-height': `${headerHeight}px`, '--background': '#F8F9FB', '--ink': '#171B25', '--muted': tokens.colors.muted, '--border': '#E5E7EB' }} className="buyer-platform min-h-screen bg-[#F8F9FB] text-stone-950">
       <div className="mx-auto min-h-screen max-w-7xl bg-[#F8F9FB]">
         <LanguagePrompt open={languagePromptOpen} language={language} onChoose={chooseLanguage} />
-        {showInstallPrompt ? <InstallAppPrompt canInstall={Boolean(installPrompt)} onInstall={installApp} onDismiss={dismissInstallPrompt} /> : null}
+        {installOverlays}
         <header ref={headerRef} className="buyer-header">
           {isFocusedPage ? (
             <div className="grid h-12 grid-cols-[44px_1fr_44px] items-center">
@@ -2085,11 +2152,11 @@ export default function PublicPortal() {
                   onAction={handlePromotionCta}
                 />
 
-                <div className="buyer-categories" aria-label="Food categories">{['All Meals', ...categories].map(name => <button key={name} aria-pressed={name === 'All Meals' ? !mealFilters.categories.length : mealFilters.categories.includes(name)} onClick={() => setMealFilters(current => ({ ...current, categories: name === 'All Meals' ? [] : [name] }))}><Utensils size={18} aria-hidden="true" />{name}</button>)}</div>
+                <div className="buyer-categories" aria-label="Food categories">{['All Meals', ...categories].map(name => <button key={name} aria-pressed={name === 'All Meals' ? !mealFilters.categories.length : mealFilters.categories.includes(name)} onClick={() => setMealFilters(current => ({ ...current, categories: name === 'All Meals' ? [] : [name] }))}>{categoryIconPaths[name] ? <img src={categoryIconPaths[name]} alt="" /> : <Utensils size={18} aria-hidden="true" />}{name}</button>)}</div>
                 {flashSale.data?.item && <button className="buyer-flash-banner" onClick={() => setFlashSaleOpen(true)}><Percent size={22} /><span><strong>{flashSale.data.item.title || 'Flash sale'}</strong><span>{flashSale.data.item.description || 'View this onsite offer'}</span></span></button>}
                 <section id="menu" className="mt-5">
                   <div className="mb-2 flex items-center justify-between">
-                    <h2 className="text-xl font-black tracking-normal text-[#171B25]">Today's menu</h2>
+                    <h2 className="buyer-home-menu-title font-black tracking-normal text-[#171B25]">Today's menu</h2>
                     <span className="text-sm text-[#717680]">{filteredItems.length} meals</span>
                   </div>
                   <div>
@@ -2267,11 +2334,10 @@ export default function PublicPortal() {
             ) : null}
 
             {activeTab === 'profile' ? (
-              <section><div className="buyer-account-links"><button onClick={() => setActiveTab('favorites')}><Heart size={20} />Favourites</button><button onClick={() => setActiveTab('support')}><Phone size={20} />Contact support</button><button onClick={() => setActiveTab('orders')}><ClipboardList size={20} />Order history</button><button onClick={() => setNotificationPanelOpen(true)}><Bell size={20} />Notifications</button></div>
-                <div className="overflow-hidden rounded-3xl bg-white shadow-md">
-                  <div className="bg-brand-purple px-5 py-6 text-white sm:px-7">
+              <section><div className="grid gap-3">
+                <div className="rounded-3xl bg-brand-purple p-5 text-white sm:p-6">
                     <div className="flex items-center gap-4">
-                      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-3xl bg-white/10">
+                      <div className="relative h-[76px] w-[76px] shrink-0 overflow-hidden rounded-[22px] bg-white/10">
                         {customer?.profileImageUrl ? (
                           <img className="h-full w-full object-cover" src={customer.profileImageUrl} alt={customer.name || 'Profile'} />
                         ) : (
@@ -2284,12 +2350,12 @@ export default function PublicPortal() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-black uppercase tracking-wide text-white/60">Customer account</p>
-                        <h1 className="mt-1 truncate text-2xl font-black">{customer?.name || 'Guest customer'}</h1>
+                        <h1 className="buyer-profile-name mt-1 truncate font-black">{customer?.name || 'Guest customer'}</h1>
                         <p className="mt-1 text-sm font-semibold text-white/70">{customer?.phone}</p>
                       </div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 p-4 sm:gap-4 sm:p-7">
+                  <div className="grid grid-cols-3 gap-2">
                     {[
                       { label: tr(language, 'totalOrders'), value: activeOrders.length || customer?.orderCount || 0, icon: ClipboardList, tone: 'bg-[#fff4d7] text-[#8b5f00]' },
                       { label: tr(language, 'points'), value: Number(customer?.points || 0), icon: Trophy, tone: 'bg-[#e7f8ef] text-[#0b8f4f]' },
@@ -2297,19 +2363,18 @@ export default function PublicPortal() {
                     ].map((stat) => {
                       const Icon = stat.icon;
                       return (
-                        <div key={stat.label} className="rounded-2xl border border-[#edf0f2] bg-[#F8F9FB] p-3 text-center sm:p-4">
+                        <div key={stat.label} className="rounded-[18px] bg-white p-3 text-center">
                           <span className={clsx('mx-auto grid h-10 w-10 place-items-center rounded-xl', stat.tone)}>
                             <Icon size={20} />
                           </span>
-                          <p className="mt-2 text-2xl font-black text-[#171B25] sm:text-3xl">{stat.value}</p>
+                          <p className="buyer-profile-stat-value mt-2 font-black text-[#171B25]">{stat.value}</p>
                           <p className="mt-1 text-[11px] font-black uppercase text-stone-500 sm:text-xs">{stat.label}</p>
                         </div>
                       );
                     })}
                   </div>
-                  <div className="px-5 pb-5 sm:px-7"><LoyaltyCard customer={customer} collapsible /></div>
-                  <div className="border-t border-[#edf0f2] px-5 pb-5 sm:px-7 sm:pb-7">
-                    <div className="rounded-2xl bg-brand-purple p-4 text-white">
+                  <LoyaltyCard customer={customer} collapsible />
+                  <div className="rounded-[18px] bg-brand-purple p-4 text-white">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <p className="text-xs font-black uppercase text-white/55">{tr(language, 'currentRank')}</p>
@@ -2317,11 +2382,38 @@ export default function PublicPortal() {
                         </div>
                         <p className="text-right text-xs font-bold text-white/65">{customerRank.next}</p>
                       </div>
-                    </div>
                   </div>
                 </div>
 
-                <div className="mt-5 overflow-hidden rounded-3xl bg-white shadow-md">
+                <div className="grid gap-3">
+                  {[
+                    { id: 'favorites', label: 'Favourites', icon: Heart, action: () => setActiveTab('favorites') },
+                    { id: 'support', label: 'Contact support', icon: Phone, action: () => setActiveTab('support') },
+                    { id: 'orders', label: 'Order history', icon: ClipboardList, action: () => setActiveTab('orders') },
+                    { id: 'notifications', label: 'Notifications', icon: Bell, action: () => setNotificationPanelOpen(true) }
+                  ].map((link) => {
+                    const Icon = link.icon;
+                    return (
+                      <button key={link.id} type="button" className="flex min-h-14 items-center gap-3 rounded-xl border border-[#E5E7EB] bg-white px-4 text-left" onClick={link.action}>
+                        <Icon size={20} className="text-[var(--brand)]" />
+                        <span className="flex-1 text-sm font-black text-[#171B25]">{link.label}</span>
+                        <ChevronRight size={18} className="text-stone-400" />
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className="flex min-h-14 items-center gap-3 rounded-xl border border-[#E5E7EB] bg-white px-4 text-left disabled:cursor-default"
+                    onClick={installApp}
+                    disabled={isAppInstalled}
+                  >
+                    <Smartphone size={20} className="text-[var(--brand)]" />
+                    <span className="flex-1 text-sm font-black text-[#171B25]">{tr(language, isAppInstalled ? 'appInstalled' : 'installApp')}</span>
+                    {!isAppInstalled ? <ChevronRight size={18} className="text-stone-400" /> : <Check size={18} className="text-green-600" />}
+                  </button>
+                </div>
+
+                <div className="overflow-hidden rounded-3xl bg-white shadow-md">
                   <div className="grid grid-cols-2 gap-2 border-b border-[#edf0f2] bg-[#F8F9FB] p-2">
                     {[
                       { id: 'referral', label: tr(language, 'shareReferralLink'), icon: Share2 },

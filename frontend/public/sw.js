@@ -1,5 +1,11 @@
-const CACHE_NAME = 'chopasap-app-v3';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/chopasap-logo.png'];
+const CACHE_NAME = 'chopasap-app-v4';
+const APP_SHELL = [
+  '/',
+  '/manifest.webmanifest',
+  '/chopasap-logo.png',
+  '/icons/chopasap-192.png',
+  '/icons/chopasap-512.png'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

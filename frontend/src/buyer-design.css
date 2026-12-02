@@ -13,7 +13,7 @@
 .buyer-categories { display: flex; gap: 8px; overflow-x: auto; padding: 16px 0; scrollbar-width: thin; }
 .buyer-categories button { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 8px 16px; border: 1px solid #E5E7EB; border-radius: 12px; background: #fff; font-size: 14px; }
 .buyer-categories button[aria-pressed=true] { color: var(--brand); border-color: var(--brand); background: #fff5f5; }
-.buyer-categories img { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
+.buyer-categories img { width: 25px; height: 25px; object-fit: contain; }
 .buyer-meal-card { background: #fff; border: 1px solid #E5E7EB; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
 .buyer-meal-image { position: relative; }
 .buyer-meal-image > button:first-child { display: block; width: 100%; }
@@ -24,7 +24,7 @@
 .buyer-meal-body p { color: #717680; font-size: 12px; }
 .buyer-meal-footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: auto; }
 .buyer-meal-footer strong { color: var(--brand); font-size: 14px; font-weight: 600; }
-.buyer-meal-footer button { width: 44px; height: 44px; display: grid; place-items: center; background: var(--brand); color: #fff; border-radius: 12px; flex-shrink: 0; }
+.buyer-meal-footer button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; display: grid; place-items: center; background: var(--brand); color: #fff; border-radius: 50%; flex-shrink: 0; }
 .buyer-meal-footer button:disabled { opacity: .45; cursor: not-allowed; }
 .buyer-account-links { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin: 16px 0; }
 .buyer-account-links button { text-align: left; display: flex; align-items: center; gap: 12px; padding: 16px; background: #fff; border: 1px solid #E5E7EB; border-radius: 12px; }
@@ -57,6 +57,9 @@
 .buyer-header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .buyer-header-actions > button { width: 44px; height: 44px; background: white; box-shadow: none; }
 .buyer-platform .buyer-welcome { padding: 0 16px 16px; text-align: center; }
+.buyer-platform h2.buyer-home-menu-title { font-size: 24px; line-height: 1.35; }
+.buyer-platform h1.buyer-profile-name { font-size: 22px; line-height: 1.35; }
+.buyer-platform .buyer-profile-stat-value { font-size: 22px; line-height: 1.35; }
 .buyer-platform .buyer-greeting { font-size: 26px; line-height: 1.5; font-weight: 600; animation: buyer-greeting-enter .54s ease both; }
 .buyer-greeting-dots { display: flex; justify-content: center; gap: 5px; margin-top: 10px; }
 .buyer-greeting-dots span { width: 5px; height: 5px; border-radius: 3px; background: #D5D9DF; }

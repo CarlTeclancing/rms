@@ -2,6 +2,8 @@ import { Eye, ShoppingBag } from 'lucide-react';
 import { fcfa } from '../../../shared/orderExperience.js';
 import { displayedPopularityCount, mealPopularitySections } from '../../../shared/mealPopularity.js';
 
+const fallbackImage = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80';
+
 function PopularMealRail({ title, items, metric, onOpen }) {
   if (!items.length) return null;
   const total = items.reduce((sum, item) => {
@@ -11,31 +13,30 @@ function PopularMealRail({ title, items, metric, onOpen }) {
   const label = metric === 'orderCount' ? 'orders' : 'views';
 
   return (
-    <section className="relative mt-7 overflow-hidden rounded-[1.75rem] border border-white/80 bg-gradient-to-br from-[#fbf9fd]/90 via-[#f3eaf8]/80 to-[#e9ddf2]/75 p-4 shadow-xl shadow-purple-950/10 backdrop-blur-xl sm:p-5" aria-label={title}>
+    <section className="relative left-1/2 mt-[18px] w-screen -translate-x-1/2 overflow-hidden rounded-none border border-white/90 bg-[rgba(243,236,249,0.82)] p-[14px] backdrop-blur-xl md:left-auto md:w-full md:translate-x-0" aria-label={title}>
       <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-[#a98ac6]/20 blur-2xl" />
-      <div className="relative mb-4 flex items-center justify-between gap-3">
+      <div className="relative mb-2 flex items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/65 text-[#4c2367] ring-1 ring-[#5a3475]/15">
+            <span className="grid h-[38px] w-[38px] place-items-center rounded-[13px] bg-white/70 text-[#2D0050] ring-1 ring-[rgba(89,52,117,0.12)]">
               {metric === 'orderCount' ? <ShoppingBag size={17} /> : <Eye size={17} />}
             </span>
-            <h2 className="text-lg font-black tracking-tight text-[#362047]">{title}</h2>
+            <h2 className="text-base font-black tracking-tight text-[#2D0050]">{title}</h2>
           </div>
-          <p className="mt-2 text-xs font-semibold text-[#654d74]">{displayedPopularityCount(total)} {label} across these meals</p>
+          <p className="mt-0.5 text-[10px] font-semibold text-[rgba(45,0,80,0.65)]">{displayedPopularityCount(total)} {label} across these meals</p>
         </div>
-        <span className="shrink-0 rounded-full border border-white/80 bg-white/55 px-3 py-1.5 text-[10px] font-black uppercase tracking-wide text-[#4c2367]">Top {items.length}</span>
+        <span className="shrink-0 rounded-full border border-white/90 bg-white/70 px-3 py-1.5 text-[9px] font-bold uppercase tracking-wide text-[#2D0050]">Top {items.length}</span>
       </div>
-      <div className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-3">
+      <div className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth py-2 pr-4">
         {items.map((item) => (
           <button
             type="button"
             key={item.id}
-            className="group relative w-[220px] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/90 bg-white/90 text-left shadow-lg shadow-purple-950/10 transition duration-300 ease-out hover:-translate-y-1 hover:shadow-xl hover:shadow-purple-950/20 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none sm:w-[242px]"
+            className="group relative w-[190px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#eee6f4] bg-white text-left transition duration-300 ease-out hover:-translate-y-1 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none"
             onClick={() => onOpen(item)}
           >
-            <span className="relative block h-36 overflow-hidden bg-[#2D0050]">
-              <img className="h-full w-full object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none" src={item.imageUrl || '/chopasap-logo.png'} alt={item.name} />
-              <span className="absolute inset-0 bg-gradient-to-t from-[#2D0050]/60 via-[#2D0050]/5 to-transparent" />
+            <span className="relative block h-[124px] overflow-hidden bg-[#2D0050]">
+              <img className="h-full w-full object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none" src={item.imageUrl || fallbackImage} alt={item.name} />
               <span className="absolute left-2.5 right-2.5 top-2.5 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1.5 text-[10px] font-black text-[#2D0050] shadow-md">
                   <ShoppingBag size={12} /> {displayedPopularityCount(item.orderCount)}
@@ -44,14 +45,14 @@ function PopularMealRail({ title, items, metric, onOpen }) {
                   <Eye size={12} /> {displayedPopularityCount(item.viewCount)}
                 </span>
               </span>
-              <span className="absolute bottom-2.5 left-3 right-3 truncate text-xs font-bold text-white/90">{item.category?.name || 'ChopASAP favorite'}</span>
+              <span className="absolute bottom-2 left-2 max-w-[80%] truncate rounded-[10px] bg-[rgba(45,0,80,0.88)] px-2 py-1 text-[9px] font-bold text-white">{item.category?.name || 'ChopASAP favorite'}</span>
             </span>
-            <span className="flex min-h-[76px] items-center justify-between gap-3 bg-white px-3.5 py-3">
+            <span className="flex min-h-[68px] items-center justify-between gap-2 bg-white px-2.5 py-[9px]">
               <span className="min-w-0">
-                <span className="block truncate text-sm font-black text-[#2D0050]">{item.name}</span>
-                <span className="mt-1 block text-[10px] font-bold uppercase tracking-wide text-stone-400">Freshly made</span>
+                <span className="block truncate text-xs font-black text-[#2D0050]">{item.name}</span>
+                <span className="mt-[3px] block text-[9px] font-bold uppercase tracking-wide text-[#8a7b95]">Freshly made</span>
               </span>
-              <span className="shrink-0 rounded-xl bg-[#f4eef9] px-2.5 py-2 text-xs font-black text-[#2D0050]">{fcfa(item.price)}</span>
+              <span className="shrink-0 rounded-[10px] bg-[#f4eef9] px-2 py-[7px] text-[10px] font-black text-[#2D0050]">{fcfa(item.price)}</span>
             </span>
           </button>
         ))}

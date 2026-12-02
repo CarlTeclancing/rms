@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/share/meal/:id", "destination": "/api/share-meal/:id" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
