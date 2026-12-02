@@ -565,25 +565,14 @@ function InstallAppPrompt({ onInstall, onDismiss, language }) {
 
 function CheckoutShell({ title, onBack, children }) {
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#F8F9FB] text-[#07142a] sm:grid sm:place-items-center sm:bg-black/45 sm:p-4">
-      <div className="min-h-screen w-full bg-[#F8F9FB] sm:min-h-0 sm:max-h-[92vh] sm:max-w-[390px] sm:overflow-y-auto sm:rounded-[1.7rem]">
-        <header className="relative z-10 flex h-28 items-center justify-center bg-[#F8F9FB] px-6">
-          <button className="absolute left-6 grid h-10 w-10 place-items-center text-[#07142a]" onClick={onBack} aria-label="Go back">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] overflow-y-auto bg-[#F8F9FB] text-[#171B25]">
+      <div className="min-h-screen w-full bg-[#F8F9FB]">
+        <header className="relative z-10 flex h-16 items-center justify-center bg-[#F8F9FB] px-6">
+          <button className="absolute left-4 grid h-11 w-11 place-items-center text-[#171B25]" onClick={onBack} aria-label="Go back">
             <ChevronLeft size={24} />
           </button>
           <h2 className="text-xl font-medium tracking-normal">{title}</h2>
         </header>
-
-        {!isFocusedPage && activeTab === 'home' && <MealGreetingSlider />}
-        {!isFocusedPage && ['home', 'meals', 'favorites'].includes(activeTab) && <div className="buyer-search-sticky">
-          <div className="buyer-search">
-            <input aria-label="Search meals" placeholder="Search meals, drinks and more." value={search} onChange={event => setSearch(event.target.value)} />
-            <button aria-label="Filter meals" aria-expanded={filtersOpen} aria-controls="buyer-filter-panel" className="buyer-filter-toggle" onClick={() => setFiltersOpen(open => !open)}><SlidersHorizontal size={21} /></button>
-            {search ? <button aria-label="Clear search" onClick={() => setSearch('')}><X size={21} /></button> : <Search size={21} aria-hidden="true" />}
-          </div>
-          {hasMealFilters && <div className="buyer-applied-filters"><span>Filters applied</span><button onClick={() => { setMealFilters(emptyMealFilters); setFiltersOpen(false); }}>Clear all</button></div>}
-        </div>}
-        {filtersOpen && !isFocusedPage && ['home', 'meals', 'favorites'].includes(activeTab) && <div className="buyer-filter-container"><BuyerFilters key={JSON.stringify(mealFilters)} categories={categories} value={mealFilters} onApply={value => { setMealFilters(value); setFiltersOpen(false); }} onClear={() => setMealFilters(emptyMealFilters)} /></div>}
 
         {children}
       </div>
@@ -841,7 +830,7 @@ function OrderTrackingPanel({ order }) {
   const progress = status === 'CANCELLED' ? 0 : Math.min(100, ((statusIndex + 1) / deliveryMilestones.length) * 100);
   const mapUrl = trackingMapUrl(order);
   return (
-    <section className="mt-5 rounded-3xl border border-[#e2edf0] bg-white p-4 shadow-sm">
+    <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-black uppercase text-[var(--brand)]">Live tracking</p>
@@ -889,73 +878,79 @@ function OrderTrackingPanel({ order }) {
   );
 }
 
-function OrderDetailView({ order, onBack }) {
+function OrderDetailView({ order, contactUrl, onReorder }) {
   if (!order) return null;
+  const items = order.items || [];
+  const subtotal = Number(order.subtotal ?? items.reduce((sum, item) => sum + orderItemTotal(item), 0));
+  const deliveryFee = Number(order.deliveryFee || 0);
+  const serviceFee = Number(order.serviceFee || order.tax || 0);
+  const total = Number(order.total ?? subtotal + deliveryFee + serviceFee);
   return (
-    <div className="rounded-3xl bg-white p-5 shadow-md">
-      <button className="mb-4 inline-flex items-center gap-2 text-sm font-black text-[var(--brand)]" onClick={onBack}>
-        <ChevronLeft size={17} /> Back to orders
-      </button>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-black uppercase text-stone-500">Order</p>
-          <h2 className="mt-1 text-2xl font-black">{order.orderNo}</h2>
-          <p className="mt-1 text-sm font-semibold text-stone-500">{order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Recent order'}</p>
-        </div>
-        <span className="rounded-full bg-[#e7f8ef] px-3 py-1 text-xs font-black text-[#19b567]">{orderStatusLabels[order.status] || order.status}</span>
-      </div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl bg-[#F8F9FB] p-4">
-          <p className="text-xs font-black uppercase text-stone-500">Customer</p>
-          <p className="mt-2 font-black">{order.customerName || 'Customer'}</p>
-          <p className="mt-1 text-sm font-semibold text-stone-600">{order.customerPhone}</p>
-        </div>
-        <div className="rounded-2xl bg-[#F8F9FB] p-4">
-          <p className="text-xs font-black uppercase text-stone-500">Address</p>
-          <p className="mt-2 text-sm font-semibold text-stone-700">{order.deliveryAddress || 'Not provided'}</p>
-        </div>
-        {order.isGift ? (
-          <div className="rounded-2xl bg-[#fff4d7] p-4 sm:col-span-2">
-            <p className="text-xs font-black uppercase text-[#8b5f00]">Meal for a loved one</p>
-            <p className="mt-2 font-black">{order.recipientName || 'Recipient'}</p>
-            <p className="mt-1 text-sm font-semibold text-stone-600">{order.recipientPhone || 'No phone provided'}</p>
-            {order.recipientAddress ? <p className="mt-1 text-sm font-semibold text-stone-600">{order.recipientAddress}</p> : null}
+    <div className="space-y-4">
+      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-black text-[#171B25]">{order.orderNo || 'Order'}</h2>
+            <p className="mt-1 text-xs font-semibold text-stone-500">{order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Recent order'}</p>
           </div>
-        ) : null}
+          <span className="rounded-full bg-[#f4eef9] px-3 py-1 text-xs font-black text-[var(--brand)]">{orderStatusLabels[order.status] || order.status?.replaceAll('_', ' ') || 'PENDING'}</span>
+        </div>
+        <div className="mt-4 grid gap-2 border-t border-[#E5E7EB] pt-4 text-sm">
+          <p className="font-semibold text-[#171B25]">{order.customerName || 'Customer'}</p>
+          {order.customerPhone ? <p className="text-stone-600">{order.customerPhone}</p> : null}
+          <p className="text-stone-600">{order.deliveryAddress || 'Not provided'}</p>
+        </div>
+      </section>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {contactUrl ? <a className="flex min-h-12 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white px-4 text-sm font-semibold text-[#171B25]" href={contactUrl} target="_blank" rel="noreferrer">Contact ChopASAP</a> : <button type="button" disabled className="min-h-12 rounded-xl border border-[#E5E7EB] bg-white px-4 text-sm font-semibold text-stone-400">Contact ChopASAP</button>}
+        <button type="button" className="min-h-12 rounded-xl border border-[#E5E7EB] bg-white px-4 text-sm font-semibold text-[#171B25]" onClick={onReorder}>Reorder available meals</button>
       </div>
       <OrderTrackingPanel order={order} />
-      <div className="mt-5">
-        <h3 className="font-black">Items</h3>
-        <div className="mt-3 grid gap-2">
-          {(order.items || []).map((item) => (
-            <div key={item.id || `${item.menuItemId}:${item.variationName || 'base'}`} className="rounded-2xl bg-[#fff4d7] p-3">
-              <div className="flex items-center justify-between gap-3">
-                <img className="h-14 w-14 shrink-0 rounded-2xl object-cover" src={item.menuItem?.imageUrl || item.imageUrl || fallbackImage} alt={item.menuItem?.name || item.name || 'Menu item'} />
+      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+        <h3 className="font-black text-[#171B25]">Items</h3>
+        <div className="mt-3 grid gap-3">
+          {items.length ? items.map((item) => (
+            <div key={item.id || `${item.menuItemId}:${item.variationName || 'base'}`} className="rounded-2xl bg-[#F8F9FB] p-3">
+              <div className="flex items-center gap-3">
+                <img className="h-16 w-16 shrink-0 rounded-xl object-cover" src={item.menuItem?.imageUrl || item.imageUrl || fallbackImage} alt={item.menuItem?.name || item.name || 'Menu item'} />
                 <div className="min-w-0 flex-1">
-                  <p className="font-black">{item.quantity} x {item.menuItem?.name || item.name || 'Menu item'}</p>
+                  <p className="font-semibold text-[#171B25]">{item.quantity || 1} x {item.menuItem?.name || item.name || 'Menu item'}</p>
                   {item.variationName ? <p className="mt-0.5 text-xs font-semibold text-stone-600">{item.variationName}</p> : null}
                 </div>
                 <p className="shrink-0 font-black text-[var(--brand)]">{currency(orderItemTotal(item))}</p>
               </div>
               <OrderReviewItem item={item} order={order} />
             </div>
-          ))}
+          )) : <p className="text-sm text-stone-500">No items were saved for this order.</p>}
         </div>
-      </div>
-      <div className="mt-5 rounded-2xl bg-brand-purple p-4 text-white">
-        <div className="flex items-center justify-between text-sm font-semibold text-white/70">
+      </section>
+      {order.isGift ? <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+        <h3 className="font-black text-[#171B25]">Gift recipient</h3>
+        <p className="mt-2 text-sm text-stone-600">{order.recipientName || 'Recipient'}{order.recipientPhone ? ` • ${order.recipientPhone}` : ''}</p>
+        {order.recipientAddress ? <p className="mt-1 text-sm text-stone-600">{order.recipientAddress}</p> : null}
+      </section> : null}
+      {order.deliveryNote ? <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
+        <h3 className="font-black text-[#171B25]">Restaurant note</h3>
+        <p className="mt-2 text-sm text-stone-600">{order.deliveryNote}</p>
+      </section> : null}
+      <section className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-4 text-sm">
+        <div className="flex items-center justify-between font-semibold text-stone-600">
           <span>Subtotal</span>
-          <span>{currency(order.subtotal || 0)}</span>
+          <span>{currency(subtotal)}</span>
         </div>
-        <div className="mt-2 flex items-center justify-between text-sm font-semibold text-white/70">
+        <div className="flex items-center justify-between font-semibold text-stone-600">
           <span>Delivery</span>
-          <span>{currency(order.deliveryFee || 0)}</span>
+          <span>{currency(deliveryFee)}</span>
         </div>
-        <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-3 text-lg font-black">
+        {serviceFee > 0 ? <div className="flex items-center justify-between font-semibold text-stone-600">
+          <span>Taxes and fees</span>
+          <span>{currency(serviceFee)}</span>
+        </div> : null}
+        <div className="flex items-center justify-between border-t border-[#E5E7EB] pt-3 text-lg font-black text-[#171B25]">
           <span>Total</span>
-          <span>{currency(order.total || 0)}</span>
+          <span className="text-[var(--brand)]">{currency(total)}</span>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
@@ -1750,15 +1745,40 @@ export default function PublicPortal() {
   const shareMeal = async (item) => {
     const url = `${window.location.origin}/share/meal/${encodeURIComponent(item.id)}`;
     const text = `Order ${item.name} on ChopASAP`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: item.name, text, url });
-      } else {
+    if (!navigator.share) {
+      if (!navigator.clipboard?.writeText) return toast.error('Sharing is not available in this browser');
+      try {
         await navigator.clipboard.writeText(url);
         toast.success('Meal link copied');
+      } catch (error) {
+        console.error('Could not copy the meal link', error);
+        toast.error('Could not copy the meal link');
       }
-    } catch {
-      // Sharing can be cancelled by the user.
+      return;
+    }
+
+    let shareData = { title: item.name, text, url };
+    if (item.imageUrl && navigator.canShare && typeof File !== 'undefined') {
+      try {
+        const response = await fetch(item.imageUrl);
+        if (!response.ok) throw new Error(`Meal image request failed (${response.status})`);
+        const blob = await response.blob();
+        const extension = blob.type.split('/')[1]?.split(';')[0] || 'jpg';
+        const filename = item.name.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') || 'meal';
+        const file = new File([blob], `${filename}.${extension}`, { type: blob.type || 'image/jpeg' });
+        const fileShareData = { title: item.name, text: `${text}: ${url}`, files: [file] };
+        if (navigator.canShare(fileShareData)) shareData = fileShareData;
+      } catch (error) {
+        console.warn('Could not attach the meal image; sharing the meal link instead.', error);
+      }
+    }
+
+    try {
+      await navigator.share(shareData);
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+      console.error('Could not share the meal', error);
+      toast.error('Could not share the meal link');
     }
   };
 
@@ -2140,6 +2160,17 @@ export default function PublicPortal() {
           </aside> : null}
 
           <main className="min-w-0">
+            {!isFocusedPage && activeTab === 'home' ? <MealGreetingSlider /> : null}
+            {!isFocusedPage && ['home', 'meals', 'favorites'].includes(activeTab) ? <div className="buyer-search-sticky">
+              <div className="buyer-search">
+                <input aria-label="Search meals" placeholder="Search meals, drinks and more." value={search} onChange={event => setSearch(event.target.value)} />
+                <button aria-label="Filter meals" aria-expanded={filtersOpen} aria-controls="buyer-filter-panel" className="buyer-filter-toggle" onClick={() => setFiltersOpen(open => !open)}><SlidersHorizontal size={21} /></button>
+                {search ? <button aria-label="Clear search" onClick={() => setSearch('')}><X size={21} /></button> : <Search size={21} aria-hidden="true" />}
+              </div>
+              {hasMealFilters && <div className="buyer-applied-filters"><span>Filters applied</span><button onClick={() => { setMealFilters(emptyMealFilters); setFiltersOpen(false); }}>Clear all</button></div>}
+            </div> : null}
+            {filtersOpen && !isFocusedPage && ['home', 'meals', 'favorites'].includes(activeTab) ? <div className="buyer-filter-container"><BuyerFilters key={JSON.stringify(mealFilters)} categories={categories} value={mealFilters} onApply={value => { setMealFilters(value); setFiltersOpen(false); }} onClear={() => setMealFilters(emptyMealFilters)} /></div> : null}
+
             {activeTab === 'home' ? (
               <>
                 <PromotionBanner
@@ -2221,7 +2252,22 @@ export default function PublicPortal() {
             {activeTab === 'orders' ? (
               <section>
                 {selectedOrder ? (
-                  <><div className="buyer-account-links"><a className="btn-secondary" href={orderWhatsAppUrl(selectedOrder, settings.supportPhone) || undefined} target="_blank" rel="noreferrer">Contact ChopASAP</a><button onClick={() => { const available = selectedOrder.items.map(row => ({ row, meal: items.find(item => item.id === row.menuItemId && item.isAvailable !== false) })).filter(entry => entry.meal); if (!available.length) return toast.error('These meals are no longer available'); available.forEach(({ meal, row }) => add(meal, Math.min(99, row.quantity), mealVariations(meal).some(v => v.name === row.variationName) ? row.variationName : '')); openCheckout('cart'); }}>Reorder available meals</button></div><OrderDetailView order={selectedOrder} onBack={() => setSelectedOrder(null)} /></>
+                  <OrderDetailView
+                    order={selectedOrder}
+                    contactUrl={orderWhatsAppUrl(selectedOrder, settings.supportPhone)}
+                    onReorder={() => {
+                      const available = (selectedOrder.items || [])
+                        .map(row => ({ row, meal: items.find(item => item.id === row.menuItemId && item.isAvailable !== false) }))
+                        .filter(entry => entry.meal);
+                      if (!available.length) return toast.error('These meals are no longer available');
+                      available.forEach(({ meal, row }) => add(
+                        meal,
+                        Math.min(99, row.quantity),
+                        mealVariations(meal).some(variation => variation.name === row.variationName) ? row.variationName : ''
+                      ));
+                      openCheckout('cart');
+                    }}
+                  />
                 ) : (
                   <>
                 <h1 className="text-2xl font-black">Orders</h1>
@@ -2240,18 +2286,22 @@ export default function PublicPortal() {
                     ))}
                   </div>
                 ) : null}
-                <div className="mt-5 rounded-xl bg-white px-3 shadow-sm">
+                <div className="mt-5 grid gap-3">
                   {visibleOrders.length ? visibleOrders.map((order) => (
-                    <button key={order.id || order.orderNo} className="flex w-full items-center gap-3 border-b border-[#E5E7EB] py-4 text-left last:border-b-0" onClick={() => setSelectedOrder(order)}>
-                      <ClipboardList size={22} className="text-[var(--brand)]" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-black text-[#171B25]">{order.orderNo}</p>
-                        <p className="mt-1 text-xs font-semibold text-[#8a8f98]">{order.items?.length || 0} item{(order.items?.length || 0) === 1 ? '' : 's'} • {currency(order.total)}</p>
+                    <button key={order.id || order.orderNo} className="w-full rounded-2xl border border-[#E5E7EB] bg-white p-4 text-left transition hover:border-[var(--brand)]" onClick={() => setSelectedOrder(order)} aria-label={`View order ${order.orderNo}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-black text-[#171B25]">{order.orderNo}</p>
+                          <p className="mt-1 text-xs font-semibold text-stone-500">{order.items?.length || 0} item{(order.items?.length || 0) === 1 ? '' : 's'} • {currency(order.total)}</p>
+                        </div>
+                        <ChevronRight size={20} className="shrink-0 text-[#171B25]" />
                       </div>
-                      <span className="rounded-full bg-[#e7f8ef] px-3 py-1 text-xs font-black text-[#19b567]">{order.status || 'PENDING'}</span>
+                      <span className="mt-3 inline-flex rounded-full bg-[#f4eef9] px-3 py-1 text-xs font-black text-[var(--brand)]">{orderStatusLabels[order.status] || (order.status || 'PENDING').replaceAll('_', ' ')}</span>
+                      {order.isGift ? <p className="mt-2 text-xs font-semibold text-stone-600">Gift for {order.recipientName || 'someone special'}</p> : null}
+                      {order.deliveryAddress ? <p className="mt-2 truncate text-xs font-semibold text-stone-500">{order.deliveryAddress}</p> : null}
                     </button>
                   )) : (
-                    <div className="py-8 text-center">
+                    <div className="rounded-2xl border border-[#E5E7EB] bg-white py-8 text-center">
                       <ClipboardList className="mx-auto text-[var(--brand)]" size={34} />
                       <p className="mt-3 font-black">{activeOrders.length ? tr(language, 'noOrdersForStatus') : 'No orders yet'}</p>
                       <p className="mt-1 text-sm font-semibold text-[#8a8f98]">{activeOrders.length ? '' : 'Orders you place from this portal will appear here.'}</p>
@@ -2654,22 +2704,20 @@ export default function PublicPortal() {
                     <span>{currency(grandTotal)}</span>
                   </div>
                 </div>
-                <div className="mt-44 px-6 sm:mt-12">
+                <div className="mt-8 px-6">
                   <RedButton className="w-full rounded-md" disabled={!settings.publicOrdering} onClick={() => setCheckoutStep('details')}>Proceed to order</RedButton>
                 </div>
               </div>
             ) : (
-              <div className="flex min-h-[calc(100vh-7rem)] flex-col items-center px-6 text-center sm:min-h-[600px]">
-                <div className="mt-28 grid h-28 w-36 place-items-center">
+              <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center px-6 text-center">
+                <div className="mt-20 grid h-28 w-36 place-items-center">
                   <div className="relative">
-                    <ShoppingBag size={82} className="text-[#df382f]" />
-                    <span className="absolute -right-3 top-1 h-4 w-4 rounded-full bg-[#65d0a9]" />
-                    <span className="absolute left-4 top-[-18px] h-3 w-3 rounded-full bg-[#00a35b]" />
+                    <ShoppingBag size={76} className="text-[var(--brand)]" />
                   </div>
                 </div>
-                <h2 className="mt-3 text-xl font-medium">Add items to start a basket</h2>
-                <p className="mt-3 max-w-xs text-[16px] leading-7 text-[#717680]">OOPPSS your cart is empty to view items try adding an item to cart</p>
-                <RedButton className="mt-10 rounded-md px-8" onClick={closeCheckout}>Start Shopping</RedButton>
+                <h2 className="mt-3 text-xl font-semibold">Your cart is empty</h2>
+                <p className="mt-2 max-w-xs text-sm leading-6 text-[#717680]">Add a meal to your basket and it will appear here.</p>
+                <RedButton className="mt-8 rounded-md px-8" onClick={closeCheckout}>Start shopping</RedButton>
               </div>
             )
           ) : null}

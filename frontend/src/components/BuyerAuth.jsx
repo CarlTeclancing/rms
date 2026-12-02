@@ -4,6 +4,7 @@ import './BuyerAuth.css';
 import tokens from '../../../shared/designTokens.json';
 import AuthMealBackdrop from './AuthMealBackdrop.jsx';
 import GuestMeals from './GuestMeals.jsx';
+import MealGreetingSlider from './MealGreetingSlider.jsx';
 import terms from '../../../shared/customerTerms.json';
 
 const authTheme = { '--auth-brand': tokens.colors.primary, '--auth-purple': tokens.colors.primaryDark };
@@ -42,7 +43,7 @@ export default function BuyerAuth({ form, saving, onChange, onSubmit, items = []
       </div>
     </> : <div className="buyer-details">
       <button className="buyer-back" aria-label="Go back" disabled={saving} onClick={() => setScreen(screen === 'terms' ? termsReturn : 'welcome')}><ChevronLeft /></button>
-      {['email', 'phone'].includes(screen) ? <AuthMealBackdrop items={items} compact /> : <img className="buyer-form-brand" src="/chopasap-logo.png" alt="Chop ASAP" />}
+      {['email', 'phone'].includes(screen) ? <AuthMealBackdrop items={items} compact /> : screen === 'nearby' ? <MealGreetingSlider /> : <img className="buyer-form-brand" src="/chopasap-logo.png" alt="Chop ASAP" />}
       <h1 ref={heading} tabIndex={-1}>{screen === 'nearby' ? 'Search Nearby' : screen === 'terms' ? 'Terms and conditions' : 'Sign up or log in'}</h1>
       {screen === 'nearby' ? <GuestMeals items={items} query={query} onQuery={setQuery} onLogin={() => setScreen('phone')} /> : screen === 'terms' ? <article className="buyer-terms-content">
         <p>Last updated: {terms.updated}</p><p>{terms.introduction}</p>
