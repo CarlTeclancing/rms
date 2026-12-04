@@ -1,3 +1,4 @@
+import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Mail, MailOpen, Phone } from 'lucide-react';
 import './BuyerAuth.css';
@@ -25,8 +26,8 @@ export default function BuyerAuth({ form, saving, onChange, onSubmit, items = []
   const openTerms = () => { setTermsReturn(screen); setScreen('terms'); };
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); window.scrollTo(0, 0); }, [screen]);
-  const valid = form.name.trim().length >= 2 && form.phone.replace(/\D/g, '').length >= 6 && (screen !== 'email' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((form.email || '').trim()));
-  const field = (key, label, type = 'text', required = true, autoComplete) => <label className="buyer-field">{label}<input name={key} type={type} value={form[key] || ''} onChange={event => onChange(current => ({ ...current, [key]: event.target.value }))} required={required} autoComplete={autoComplete} minLength={key === 'name' ? 2 : undefined} disabled={saving} /></label>;
+  const valid = form.name.trim().length >= 2 && isCameroonPhone(form.phone) && (screen !== 'email' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((form.email || '').trim()));
+  const field = (key, label, type = 'text', required = true, autoComplete) => <label className="buyer-field">{label}<input name={key} type={type} {...(key === 'phone' ? { pattern: '6[0-9]{8}', maxLength: 9, inputMode: 'numeric', title: PHONE_MESSAGE, placeholder: '671286999' } : {})} value={form[key] || ''} onChange={event => onChange(current => ({ ...current, [key]: event.target.value }))} required={required} autoComplete={autoComplete} minLength={key === 'name' ? 2 : undefined} disabled={saving} /></label>;
   return <main className="buyer-auth" style={authTheme}><div className="buyer-auth-panel">
     {screen === 'welcome' ? <>
       <AuthMealBackdrop items={items} />
@@ -53,7 +54,7 @@ export default function BuyerAuth({ form, saving, onChange, onSubmit, items = []
         <p className="buyer-terms">By continuing, you agree to our <button type="button" onClick={openTerms}>terms and conditions</button>.</p>
         {screen === 'email' && field('email', 'Email', 'email', true, 'email')}
         {field('name', 'Name', 'text', true, 'name')}
-        {field('phone', 'Phone number', 'tel', true, 'tel')}
+        {field('phone', 'Phone number (+237)', 'tel', true, 'tel')}<p>{PHONE_MESSAGE}</p>
         {screen === 'email' && <p>Your phone number identifies your account and helps with delivery.</p>}
         {field('address', 'Address (optional)', 'text', false, 'street-address')}
         {form.referralCode && <p className="buyer-referral">Referral bonus active</p>}

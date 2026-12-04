@@ -1,3 +1,4 @@
+import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
 import { customerSession } from '../middleware/customerSession.js';
 import { Router } from 'express';
 import { body } from 'express-validator';
@@ -41,14 +42,14 @@ router.post(
   '/public/menu/:menuItemId/reviews',
   [
     body('customerName').notEmpty(),
-    body('customerPhone').notEmpty(),
+    body('customerPhone').custom(isCameroonPhone).withMessage(PHONE_MESSAGE),
     body('rating').isInt({ min: 1, max: 5 }),
     validate
   ],
   createMealReview
 );
-router.post('/public/customers/session', [body('name').notEmpty(), body('phone').notEmpty(), validate], upsertPublicCustomer);
-router.put('/public/customers/:id', customerSession, updatePublicCustomer);
+router.post('/public/customers/session', [body('name').notEmpty(), body('phone').custom(isCameroonPhone).withMessage(PHONE_MESSAGE), validate], upsertPublicCustomer);
+router.put('/public/customers/:id', customerSession, [body('phone').optional().custom(isCameroonPhone).withMessage(PHONE_MESSAGE), validate], updatePublicCustomer);
 router.get('/public/customers/:id/orders', customerSession, listPublicCustomerOrders);
 router.get('/public/customers/:id/notifications', customerSession, listPublicCustomerNotifications);
 router.patch( '/public/customers/notifications/:notificationId/read', customerSession, markCustomerNotificationRead );
@@ -62,7 +63,7 @@ router.post(
   customerSession,
   [
     body('customerName').notEmpty(),
-    body('customerPhone').notEmpty(),
+    body('customerPhone').custom(isCameroonPhone).withMessage(PHONE_MESSAGE),
     body('deliveryAddress').notEmpty(),
     body('items').isArray({ min: 1 }),
     validate
@@ -73,7 +74,7 @@ router.post(
   '/public/reservations',
   [
     body('customerName').notEmpty(),
-    body('customerPhone').notEmpty(),
+    body('customerPhone').custom(isCameroonPhone).withMessage(PHONE_MESSAGE),
     body('partySize').isInt({ min: 1 }),
     body('reservationAt').isISO8601(),
     validate

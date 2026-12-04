@@ -1,7 +1,10 @@
+import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { ApiError } from '../utils/apiError.js';
 
 export function validateOrderInput(body) {
+  if (!isCameroonPhone(body.customerPhone)) throw new ApiError(422, PHONE_MESSAGE);
+  if (body.isGift && !isCameroonPhone(body.recipientPhone)) throw new ApiError(422, `Recipient: ${PHONE_MESSAGE}`);
   if (body.pointsToRedeem !== undefined && (!Number.isSafeInteger(body.pointsToRedeem) || body.pointsToRedeem < 0)) throw new ApiError(422, 'Invalid points amount');
   if (body.useMonthlyReward !== undefined && typeof body.useMonthlyReward !== 'boolean') throw new ApiError(422, 'Invalid monthly reward selection');
   for (const key of ['customerName', 'customerPhone', 'deliveryAddress']) {

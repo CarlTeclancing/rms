@@ -1,3 +1,4 @@
+import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
 import { BuyerSkeleton } from '../components/BuyerSkeleton.jsx';
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../../../shared/orderExperience.js';
 import { loyaltyQuote, loyaltyRules } from '../../../shared/loyalty.js';
@@ -1454,6 +1455,7 @@ export default function PublicPortal() {
 
   const submitCustomerSession = async (event) => {
     event.preventDefault();
+    if (!isCameroonPhone(customerForm.phone)) return toast.error(PHONE_MESSAGE);
     setCustomerSaving(true);
     try {
       const response = await endpoints.publicCustomerSession(customerForm);
@@ -1470,6 +1472,7 @@ export default function PublicPortal() {
   const updateCustomerProfile = async (event) => {
     event.preventDefault();
     if (!customer?.id) return;
+    if (!isCameroonPhone(customerForm.phone)) return toast.error(PHONE_MESSAGE);
     setCustomerSaving(true);
     try {
       const response = await endpoints.updatePublicCustomer(customer.id, customerForm);
@@ -1873,12 +1876,12 @@ export default function PublicPortal() {
     if (!cart.length) return toast.error('Add at least one meal');
     if (fulfillment === 'delivery' && !orderForm.deliveryAddress.trim()) return toast.error('Enter your delivery address');
     if (orderForm.isGift && !orderForm.recipientName.trim()) return toast.error('Enter who the meal is for');
-    if (orderForm.isGift && !orderForm.recipientPhone.trim()) return toast.error('Enter their phone number');
+    if (orderForm.isGift && !isCameroonPhone(orderForm.recipientPhone)) return toast.error(`Recipient: ${PHONE_MESSAGE}`);
     if (orderForm.isGift && fulfillment === 'delivery' && !orderForm.recipientAddress.trim()) return toast.error('Enter their delivery address');
     const customerName = customer?.name || orderForm.customerName;
     const customerPhone = customer?.phone || orderForm.customerPhone;
     if (!customerName?.trim()) return toast.error('Enter your name');
-    if (!customerPhone?.trim()) return toast.error('Enter your phone number');
+    if (!isCameroonPhone(customerPhone)) return toast.error(PHONE_MESSAGE);
     orderSubmittingRef.current = true;
     let savedOrder = null;
     setSubmitting(true);
@@ -2549,7 +2552,7 @@ export default function PublicPortal() {
                         </label>
                         <label>
                           <span className="label">{tr(language, 'phone')}</span>
-                          <input className="input mt-1" type="tel" inputMode="tel" value={customerForm.phone} onChange={(event) => setCustomerForm({ ...customerForm, phone: event.target.value })} required />
+                          <input className="input mt-1" type="tel" inputMode="numeric" pattern="6[0-9]{8}" maxLength={9} title={PHONE_MESSAGE} value={customerForm.phone} onChange={(event) => setCustomerForm({ ...customerForm, phone: event.target.value })} required />
                         </label>
                         <label>
                           <span className="label">{tr(language, 'emailOptional')}</span>
@@ -2786,10 +2789,10 @@ export default function PublicPortal() {
                       className="min-w-0 flex-1 bg-transparent text-[16px] font-medium outline-none placeholder:text-[#9aa4ad]"
                       placeholder="Example: 671286999"
                       type="tel"
-                      inputMode="tel"
+                      inputMode="numeric" pattern="6[0-9]{8}" maxLength={9} title={PHONE_MESSAGE}
                       value={orderForm.customerPhone}
                       onChange={(e) => setOrderForm({ ...orderForm, customerPhone: e.target.value })}
-                      minLength={6}
+                      minLength={9}
                       required
                     />
                     <span className="mt-1 block text-sm text-[#717680]">We need this to confirm your order if necessary.</span>
@@ -2829,11 +2832,11 @@ export default function PublicPortal() {
                       <input
                         className="input mt-1"
                         type="tel"
-                        inputMode="tel"
+                        inputMode="numeric" pattern="6[0-9]{8}" maxLength={9} title={PHONE_MESSAGE}
                         placeholder="Example: 671286999"
                         value={orderForm.recipientPhone}
                         onChange={(event) => setOrderForm({ ...orderForm, recipientPhone: event.target.value })}
-                        minLength={6}
+                        minLength={9}
                         required
                       />
                     </label>
@@ -2909,7 +2912,7 @@ export default function PublicPortal() {
         <form onSubmit={submitReservation}>
           <div className="grid gap-3 sm:grid-cols-2">
             <input className="input focus:border-red-500 focus:ring-red-100" placeholder="Your name" value={reservation.customerName} onChange={(e) => setReservation({ ...reservation, customerName: e.target.value })} required />
-            <input className="input focus:border-red-500 focus:ring-red-100" placeholder="Phone number" value={reservation.customerPhone} onChange={(e) => setReservation({ ...reservation, customerPhone: e.target.value })} required />
+            <input className="input focus:border-red-500 focus:ring-red-100" placeholder="Phone number: 671286999" type="tel" pattern="6[0-9]{8}" maxLength={9} title={PHONE_MESSAGE} value={reservation.customerPhone} onChange={(e) => setReservation({ ...reservation, customerPhone: e.target.value })} required />
             <input className="input focus:border-red-500 focus:ring-red-100" placeholder="Email optional" type="email" value={reservation.customerEmail} onChange={(e) => setReservation({ ...reservation, customerEmail: e.target.value })} />
             <input className="input focus:border-red-500 focus:ring-red-100" type="number" min="1" value={reservation.partySize} onChange={(e) => setReservation({ ...reservation, partySize: e.target.value })} required />
             <input className="input focus:border-red-500 focus:ring-red-100" type="datetime-local" value={reservation.reservationAt} onChange={(e) => setReservation({ ...reservation, reservationAt: e.target.value })} required />

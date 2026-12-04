@@ -1,3 +1,4 @@
+import { customerWhatsAppUrl } from '../../../shared/phone.js';
 import { orderStatusLabels } from '../../../shared/orderExperience.js';
 import { ClipboardList, MapPin, Phone, RefreshCw, Truck, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -206,7 +207,7 @@ export default function OnlineOrders() {
                     {new Date(order.createdAt).toLocaleString()}
                   </p>
                   <div className="mt-3 grid gap-2 text-sm font-semibold text-stone-700 sm:grid-cols-2">
-                    <span>{order.customerName}</span><a className="text-brand-500 underline" target="_blank" rel="noreferrer" href={`https://wa.me/${String(order.customerPhone).replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${order.customerName}, regarding order ${order.orderNo}.`)}`}>Contact on WhatsApp</a>
+                    <span>{order.customerName}</span>{customerWhatsAppUrl(order.customerPhone) && <a className="text-brand-500 underline" target="_blank" rel="noopener noreferrer" href={`${customerWhatsAppUrl(order.customerPhone)}?text=${encodeURIComponent(`Hello ${order.customerName}, regarding order ${order.orderNo}.`)}`}>Contact on WhatsApp</a>}
                     <span className="flex items-center gap-2"><Phone size={15} /> {order.customerPhone}</span>
                     <span className="flex items-start gap-2 sm:col-span-2"><MapPin className="mt-0.5 shrink-0" size={15} /> {order.deliveryAddress}</span>
                     {order.deliveryNote ? <span className="sm:col-span-2 text-stone-500">Note: {order.deliveryNote}</span> : null}

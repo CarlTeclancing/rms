@@ -1,3 +1,6 @@
+import { customerWhatsAppUrl } from '../../../shared/phone.js';
+import { TablePagination } from '../components/TablePagination.jsx';
+import { downloadCsv, fetchAllRows } from '../utils/customerExport.js';
 import { Edit2, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -10,8 +13,11 @@ import { endpoints } from '../services/api.js';
 import { useApi } from '../hooks/useApi.js';
 
 export default function Users() {
-  const { data, loading, error, refetch } = useApi(() => endpoints.users({ limit: 100 }), []);
-  const customers = useApi(() => endpoints.customers({ limit: 100 }), []);
+  const [page, setPage] = useState(1);
+  const [customerPage, setCustomerPage] = useState(1);
+  const [exporting, setExporting] = useState('');
+  const { data, loading, error, refetch } = useApi(() => endpoints.users({ page, limit: 20 }), [page]);
+  const customers = useApi(() => endpoints.customers({ page: customerPage, limit: 20 }), [customerPage]);
   const [roles, setRoles] = useState([]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -63,12 +69,32 @@ export default function Users() {
     }
   };
 
+  const exportData = async (kind) => {
+    setExporting(kind);
+    try {
+      const isCustomer = kind === 'customers';
+      const rows = await fetchAllRows(isCustomer ? endpoints.customers : endpoints.users);
+      const columns = isCustomer
+        ? [['Name', r => r.name], ['Phone', r => r.phone], ['Email', r => r.email], ['Address', r => r.address], ['Orders', r => r.orderCount], ['Points', r => r.points], ['Referral code', r => r.referralCode], ['Joined', r => r.createdAt]]
+        : [['Name', r => r.name], ['Email', r => r.email], ['Role', r => r.role?.name], ['Status', r => r.status], ['Joined', r => r.createdAt]];
+      downloadCsv(kind + '.csv', columns, rows);
+      toast.success('Export downloaded');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not export data');
+    } finally { setExporting(''); }
+  };
+
+  useEffect(() => {
+    if (data?.meta && page > Math.max(1, data.meta.pages)) setPage(Math.max(1, data.meta.pages));
+  }, [data, page]);
+
   if (loading) return <Loading label="Loading users" />;
   if (error || !data) return <EmptyState title="Users unavailable" message="Users and roles could not be loaded. Confirm your account has admin permissions." onRetry={refetch} />;
 
   return (
     <>
       <PageHeader title="Users and roles" description="Manage team access, status, and role permissions." action={<button className="btn-primary" onClick={() => openEditor()}><Plus size={18} /> Add user</button>} />
+      <button className="btn-secondary mb-3" disabled={Boolean(exporting)} onClick={() => exportData('users')}>{exporting === 'users' ? 'Exporting...' : 'Export all staff (CSV)'}</button>
       <DataTable
         rows={data.items || []}
         columns={[
@@ -94,6 +120,7 @@ export default function Users() {
           }
         ]}
       />
+      <TablePagination meta={data.meta} page={page} onPage={setPage} disabled={loading} />
       <div className="mt-5 card p-4">
         <h2 className="font-bold">Roles</h2>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -107,7 +134,8 @@ export default function Users() {
           <h2 className="text-xl font-black">Customer accounts</h2>
           <p className="mt-1 text-sm font-semibold text-stone-500">Portal customers identified by name and phone number. These are separate from staff/admin users.</p>
         </div>
-        <DataTable
+        <button className="btn-secondary mb-3" disabled={Boolean(exporting) || customers.loading || Boolean(customers.error)} onClick={() => exportData('customers')}>{exporting === 'customers' ? 'Exporting...' : 'Export all customers (CSV)'}</button>
+        {customers.error ? <EmptyState title="Customers unavailable" message="Customer accounts could not be loaded." onRetry={customers.refetch} /> : <DataTable
           rows={customers.data?.items || []}
           empty={customers.loading ? 'Loading customers...' : 'No customer accounts yet.'}
           columns={[
@@ -120,6 +148,7 @@ export default function Users() {
                   <div>
                     <p className="font-semibold">{row.name}</p>
                     <p className="text-xs font-semibold text-stone-500">{row.phone}</p>
+                    {customerWhatsAppUrl(row.phone) && <a className="text-sm font-semibold text-brand-500 underline" href={customerWhatsAppUrl(row.phone)} target="_blank" rel="noopener noreferrer">Contact on WhatsApp</a>}
                   </div>
                 </div>
               )
@@ -130,7 +159,8 @@ export default function Users() {
             { key: 'referralCode', label: 'Referral', render: (row) => <span className="font-mono text-xs font-black text-stone-600">{row.referralCode || 'N/A'}</span> },
             { key: 'createdAt', label: 'Joined', render: (row) => new Date(row.createdAt).toLocaleDateString() }
           ]}
-        />
+        />}
+        <TablePagination meta={customers.data?.meta} page={customerPage} onPage={setCustomerPage} disabled={customers.loading || Boolean(customers.error)} />
       </div>
       <Modal title={editing ? 'Edit user' : 'Add user'} open={open} onClose={() => setOpen(false)}>
         <form className="space-y-4" onSubmit={submit}>

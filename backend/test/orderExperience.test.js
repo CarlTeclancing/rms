@@ -9,7 +9,7 @@ import { loyaltyMonth, loyaltyQuote, loyaltyRules } from '../../shared/loyalty.j
 import { reserveLoyalty, settleOrderLoyalty } from '../src/services/loyalty.service.js';
 import { signCustomerSession, readCustomerSession, customerSession } from '../src/middleware/customerSession.js';
 
-const body = () => ({ customerName: 'Test buyer', customerPhone: '+237600000000', deliveryAddress: 'Test address', fulfillment: 'delivery', requestId: 'test-request-123456789', items: [{ menuItemId: 'meal-1', quantity: 2 }] });
+const body = () => ({ customerName: 'Test buyer', customerPhone: '600000000', deliveryAddress: 'Test address', fulfillment: 'delivery', requestId: 'test-request-123456789', items: [{ menuItemId: 'meal-1', quantity: 2 }] });
 const meal = { id: 'meal-1', name: 'Rice', price: 1500, variations: [{ name: 'Large', price: 2000 }], recipeIngredients: [] };
 
 test('rejects empty carts, invalid quantities and coordinates', () => {
@@ -259,7 +259,7 @@ test('public meal view tracking increments and returns the persisted count', asy
 test('order handler commits before optional notifications; replay and admin reads reuse saved data', async () => {
   const { prisma } = await import('../src/config/prisma.js');
   const { createOnlineOrder, listOnlineOrders } = await import('../src/controllers/public.controller.js');
-  const customer = { id: 'customer-1', name: 'Test buyer', phone: '+237600000000', points: 0 };
+  const customer = { id: 'customer-1', name: 'Test buyer', phone: '600000000', points: 0 };
   const saved = new Map(); let committed = false; let creations = 0;
   const originals = { transaction: prisma.$transaction, find: prisma.onlineOrder.findUnique, list: prisma.onlineOrder.findMany, settings: prisma.appSettings.findUnique, notify: prisma.notification.create };
   const tx = {
