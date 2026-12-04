@@ -163,7 +163,7 @@ export default function Expenses() {
               {!categories.length ? <p className="mt-1 text-xs font-medium text-amber-700">Add an expense category before saving.</p> : null}
             </div>
           </div>
-          <div className="rounded-xl border border-[#dbe5e8] bg-stone-50 p-3">
+          <div className="rounded-xl border border-line bg-stone-50 p-3">
             <label className="label">Add expense category</label>
             <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]">
               <input className="input" value={newCategoryName} onChange={(e) => setNewCategoryName(e.target.value)} placeholder="Example: Utilities" />

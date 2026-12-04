@@ -51,10 +51,10 @@ function NavItem({ item, mobile = false }) {
       className={({ isActive }) =>
         clsx(
           'flex items-center gap-3 rounded-xl text-sm font-extrabold transition',
-          mobile ? 'h-14 flex-1 flex-col justify-center gap-1 px-1 text-[11px]' : 'px-3 py-2.5',
+          mobile ? 'h-14 flex-1 flex-col justify-center gap-1 px-1 text-xs' : 'px-3 py-2.5',
           isActive
             ? 'bg-brand-500 text-white shadow-brand'
-            : 'text-[#42495a] hover:bg-brand-100 hover:text-brand-500'
+            : 'text-brand-purple hover:bg-lavender hover:text-brand-purple'
         )
       }
     >
@@ -87,7 +87,7 @@ export function AppLayout() {
               clsx(
                 'flex items-center rounded-xl text-sm font-extrabold transition',
                 collapsed ? 'h-11 justify-center px-0' : 'gap-3 px-3 py-2.5',
-                isActive ? 'bg-brand-500 text-white shadow-brand' : 'text-[#42495a] hover:bg-brand-100 hover:text-brand-500'
+                isActive ? 'bg-brand-500 text-white shadow-brand' : 'text-brand-purple hover:bg-lavender hover:text-brand-purple'
               )
             }
           >
@@ -100,16 +100,16 @@ export function AppLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-app">
-      <aside className={clsx('fixed inset-y-0 left-0 z-30 hidden border-r border-[#dbe5e8] bg-white transition-[width] duration-200 lg:block', collapsed ? 'w-24' : 'w-72')}>
+    <div className="admin-shell min-h-screen bg-app">
+      <aside className={clsx('fixed inset-y-0 left-0 z-30 hidden border-r border-line bg-white transition-[width] duration-200 lg:block', collapsed ? 'w-24' : 'w-72')}>
         <div className="flex h-full min-h-0 flex-col p-5">
           <div className={clsx('flex shrink-0 items-center', collapsed ? 'justify-center' : 'gap-3')}>
-            <div className="grid h-12 w-12 place-items-center overflow-hidden rounded-xl bg-brand-200 shadow-md">
+            <div className="grid h-12 w-12 place-items-center overflow-hidden rounded-xl bg-white shadow-sm">
               <img className="h-full w-full object-cover" src={chopasapLogo} alt="ChopASAP" />
             </div>
             {!collapsed ? <div>
-              <p className="font-black uppercase tracking-normal text-brand-500">CHOP ASAP</p>
-              <p className="text-xs font-semibold text-[#6f7a86]">{settings.shortName || 'Restaurant module'}</p>
+              <p className="font-black uppercase tracking-normal text-brand-purple">CHOP ASAP</p>
+              <p className="text-xs font-semibold text-muted">{settings.shortName || 'Restaurant module'}</p>
             </div> : null}
           </div>
 
@@ -117,7 +117,7 @@ export function AppLayout() {
             {renderDesktopNav()}
           </div>
 
-          <div className={clsx('mt-4 shrink-0 rounded-xl border border-[#f3c463] bg-brand-50 p-3', collapsed ? 'px-2 text-center' : '')}>
+          <div className={clsx('mt-4 shrink-0 rounded-xl border border-line bg-lavender p-3', collapsed ? 'px-2 text-center' : '')}>
             {!collapsed ? (
               <>
                 <p className="text-sm font-black">{user?.name}</p>
@@ -131,7 +131,7 @@ export function AppLayout() {
         </div>
 
         <button
-          className="absolute -right-4 top-20 grid h-8 w-8 place-items-center rounded-full border border-[#dbe5e8] bg-white text-[#42495a] shadow-soft hover:text-brand-500"
+          className="absolute -right-4 top-20 grid h-8 w-8 place-items-center rounded-full border border-line bg-white text-brand-purple shadow-soft hover:text-brand-500"
           onClick={() => setCollapsed((value) => !value)}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
@@ -140,13 +140,13 @@ export function AppLayout() {
       </aside>
 
       {drawerOpen ? <div className="fixed inset-0 z-40 bg-black/35 lg:hidden" onClick={() => setDrawerOpen(false)} /> : null}
-      <aside className={clsx('fixed inset-y-0 left-0 z-50 w-80 max-w-[86vw] border-r border-[#dbe5e8] bg-white p-5 shadow-2xl transition-transform lg:hidden', drawerOpen ? 'translate-x-0' : '-translate-x-full')}>
+      <aside className={clsx('fixed inset-y-0 left-0 z-50 w-80 max-w-[86vw] border-r border-line overflow-y-auto bg-white p-5 pb-24 shadow-2xl transition-transform lg:hidden', drawerOpen ? 'translate-x-0' : '-translate-x-full invisible')}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img className="h-12 w-12 rounded-xl object-cover" src={chopasapLogo} alt="ChopASAP" />
             <div>
               <p className="font-black uppercase tracking-normal text-brand-500">CHOP ASAP</p>
-              <p className="text-xs font-semibold text-[#6f7a86]">Admin console</p>
+              <p className="text-xs font-semibold text-muted">Admin console</p>
             </div>
           </div>
           <button className="btn-secondary h-9 w-9 p-0" onClick={() => setDrawerOpen(false)} aria-label="Close navigation">
@@ -163,18 +163,18 @@ export function AppLayout() {
       </aside>
 
       <main className={clsx('pb-24 transition-[margin] duration-200 lg:pb-0', sidebarWidth)}>
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#dbe5e8] bg-white/90 px-4 backdrop-blur lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-white/90 px-4 backdrop-blur lg:px-8">
           <div className="flex items-center gap-3">
-            <button className="btn-secondary h-9 w-9 p-0 lg:hidden" onClick={() => setDrawerOpen(true)} aria-label="Open navigation">
+            <button className="btn-secondary h-11 w-11 p-0 lg:hidden" onClick={() => setDrawerOpen(true)} aria-label="Open navigation">
               <MenuIcon size={18} />
             </button>
             <img className="h-9 w-9 rounded-xl object-cover lg:hidden" src={chopasapLogo} alt="ChopASAP" />
             <div>
-              <p className="text-xs font-black uppercase tracking-normal text-brand-500">CHOP ASAP</p>
-              <p className="font-semibold text-[#42495a]">{settings.restaurantName}</p>
+              <p className="text-xs font-black uppercase tracking-normal text-brand-700">CHOP ASAP</p>
+              <p className="font-semibold text-brand-purple">{settings.restaurantName}</p>
             </div>
           </div>
-          <button className="btn-secondary h-9 px-3 lg:hidden" onClick={logout}>
+          <button className="btn-secondary h-11 px-3 lg:hidden" aria-label="Log out" onClick={logout}>
             <LogOut size={16} />
           </button>
         </header>
@@ -185,11 +185,11 @@ export function AppLayout() {
         </div>
       </main>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#dbe5e8] bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_25px_rgba(40,50,60,0.08)] lg:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-line bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(45,0,80,0.06)] lg:hidden">
         {primaryMobileItems.map((item) => (
           <NavItem key={item.to} item={item} mobile />
         ))}
-        <button className="flex h-14 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-extrabold text-[#42495a] transition hover:text-brand-500" onClick={() => setDrawerOpen(true)}>
+        <button className="flex h-14 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-extrabold text-brand-purple transition hover:text-brand-500" onClick={() => setDrawerOpen(true)}>
           <MenuIcon size={20} />
           <span>More</span>
         </button>

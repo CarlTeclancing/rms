@@ -166,7 +166,7 @@ export default function OnlineOrders() {
             <p className="text-xs font-semibold text-stone-500">Create drivers once, then assign orders with their unique code or name.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {agents.length ? agents.slice(0, 8).map((agent) => (
-                <span key={agent.id} className="rounded-full bg-[#f7fbfc] px-3 py-1 text-xs font-black text-stone-700">
+                <span key={agent.id} className="rounded-full bg-lavender/50 px-3 py-1 text-xs font-black text-stone-700">
                   {agent.code} - {agent.name}
                 </span>
               )) : <span className="text-xs font-semibold text-stone-500">No delivery agents added yet.</span>}
@@ -226,7 +226,7 @@ export default function OnlineOrders() {
                 </div>
               </div>
 
-              <div className="mt-4 overflow-x-auto border-t border-[#e2edf0] pt-4">
+              <div className="mt-4 overflow-x-auto border-t border-line pt-4">
                 <table className="min-w-full text-sm">
                   <thead className="text-left text-xs uppercase text-stone-500">
                     <tr>
@@ -236,7 +236,7 @@ export default function OnlineOrders() {
                       <th className="py-2 text-right font-black">Line total</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e2edf0]">
+                  <tbody className="divide-y divide-line">
                     {(order.items || []).map((item) => (
                       <tr key={item.id}>
                         <td className="py-2 pr-4 font-bold">
@@ -252,7 +252,7 @@ export default function OnlineOrders() {
                 </table>
               </div>
 
-              <div className="mt-4 rounded-2xl border border-[#e2edf0] bg-[#f7fbfc] p-4">
+              <div className="mt-4 rounded-2xl border border-line bg-lavender/50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-black text-[#151923]">Live delivery tracking</p>
@@ -262,7 +262,7 @@ export default function OnlineOrders() {
                     <Truck size={16} /> Save tracking
                   </button>
                 </div>
-                <div className="mt-3 rounded-xl border border-[#e2edf0] bg-white p-3">
+                <div className="mt-3 rounded-xl border border-line bg-white p-3">
                   <div className="grid gap-3 lg:grid-cols-[1fr_220px] lg:items-end">
                     <div>
                       <label className="text-xs font-black uppercase text-stone-500">Assign delivery agent by code or name</label>

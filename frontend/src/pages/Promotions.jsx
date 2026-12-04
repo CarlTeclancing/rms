@@ -300,10 +300,10 @@ export default function Promotions() {
           <div>
             <label className="label">Promotion image</label>
             <div className="mt-1 grid gap-3 sm:grid-cols-[96px_1fr]">
-              <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-xl border border-[#dbe5e8] bg-brand-50">
+              <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-xl border border-line bg-brand-50">
                 {form.imageUrl ? <img className="h-full w-full object-cover" src={form.imageUrl} alt="Promotion preview" /> : <Megaphone className="text-brand-500" size={24} />}
               </div>
-              <label className="flex min-h-24 cursor-pointer flex-col justify-center rounded-xl border border-dashed border-[#dbe5e8] bg-white px-4 text-sm font-semibold text-[#6f7a86] hover:border-brand-500">
+              <label className="flex min-h-24 cursor-pointer flex-col justify-center rounded-xl border border-dashed border-line bg-white px-4 text-sm font-semibold text-muted hover:border-brand-500">
                 <span className="font-black text-[#151923]">{uploading ? uploadStatus : form.imageUrl ? 'Image uploaded' : 'Upload image'}</span>
                 <span className="mt-1 text-xs">PNG, JPG, or WEBP up to 5MB.</span>
                 <input className="hidden" type="file" accept="image/*" disabled={uploading} onChange={(e) => uploadImage(e.target.files?.[0])} />

@@ -63,13 +63,13 @@ const optionSections = [
     title: 'Coupon Types',
     helper: 'Use these when marketers need a clear discount rule with eligibility and limits.',
     items: couponTypes,
-    tone: 'bg-[#eef8fa] text-[#29384d]'
+    tone: 'bg-lavender text-[#29384d]'
   },
   {
     title: 'Target Audiences',
     helper: 'Choose who should see the campaign so the customer experience stays clean.',
     items: audienceOptions,
-    tone: 'bg-[#fff4f4] text-[#d71920]'
+    tone: 'bg-brand-50 text-brand-700'
   }
 ];
 
@@ -116,7 +116,7 @@ function MetricCard({ label, value, icon: Icon }) {
   return (
     <div className="rounded-2xl border border-[#edf0f2] bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff1ca] text-[#d71920]"><Icon size={20} /></span>
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff1ca] text-brand-700"><Icon size={20} /></span>
         <p className="text-right text-2xl font-black text-[#151923]">{value}</p>
       </div>
       <p className="mt-3 text-xs font-black uppercase tracking-wide text-stone-500">{label}</p>
@@ -130,14 +130,14 @@ function CompactList({ title, items }) {
       <h2 className="font-black text-[#151923]">{title}</h2>
       <div className="mt-4 grid gap-3">
         {items?.length ? items.map((item) => (
-          <div key={item.id} className="rounded-2xl bg-[#f7fbfc] p-3">
+          <div key={item.id} className="rounded-2xl bg-lavender/50 p-3">
             <div className="flex items-center justify-between gap-3">
               <p className="min-w-0 truncate text-sm font-black">{item.title}</p>
               <span className="rounded-full bg-[#fff4d7] px-2 py-1 text-[11px] font-black text-[#8b5f00]">{item.effectiveStatus || item.status}</span>
             </div>
             <p className="mt-1 text-xs font-semibold text-stone-500">{item.startsAt ? new Date(item.startsAt).toLocaleString() : 'No schedule'}</p>
           </div>
-        )) : <p className="rounded-2xl bg-[#f7fbfc] p-4 text-sm font-semibold text-stone-500">Nothing scheduled.</p>}
+        )) : <p className="rounded-2xl bg-lavender/50 p-4 text-sm font-semibold text-stone-500">Nothing scheduled.</p>}
       </div>
     </section>
   );
@@ -156,7 +156,7 @@ function OptionDirectory({ sections }) {
       </div>
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         {sections.map((section, index) => (
-          <details key={section.title} className="rounded-2xl border border-[#edf0f2] bg-[#f7fbfc] p-4" open={index === 0}>
+          <details key={section.title} className="rounded-2xl border border-[#edf0f2] bg-lavender/50 p-4" open={index === 0}>
             <summary className="cursor-pointer list-none">
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -212,10 +212,10 @@ function AnalyticsView({ kpis, items }) {
                   <span>{entry.value}</span>
                 </div>
                 <div className="mt-2 h-3 overflow-hidden rounded-full bg-[#fff1ca]">
-                  <div className="h-full rounded-full bg-[#d71920]" style={{ width: `${Math.max(8, (entry.value / maxModule) * 100)}%` }} />
+                  <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.max(8, (entry.value / maxModule) * 100)}%` }} />
                 </div>
               </div>
-            )) : <p className="rounded-2xl bg-[#f7fbfc] p-4 text-sm font-semibold text-stone-500">Create marketing items to see module distribution.</p>}
+            )) : <p className="rounded-2xl bg-lavender/50 p-4 text-sm font-semibold text-stone-500">Create marketing items to see module distribution.</p>}
           </div>
         </section>
         <section className="rounded-3xl bg-white p-5 shadow-sm">
@@ -228,7 +228,7 @@ function AnalyticsView({ kpis, items }) {
                   <span>{entry.label}</span>
                   <span>{entry.value}</span>
                 </div>
-                <div className="mt-2 h-3 overflow-hidden rounded-full bg-[#eef8fa]">
+                <div className="mt-2 h-3 overflow-hidden rounded-full bg-lavender">
                   <div className="h-full rounded-full bg-brand-purple" style={{ width: `${entry.value ? Math.max(8, (entry.value / maxStatus) * 100) : 0}%` }} />
                 </div>
               </div>
@@ -388,7 +388,7 @@ export default function Marketing() {
                 <button
                   key={section.id}
                   type="button"
-                  className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-black ${activeSection === section.id ? 'bg-brand-purple text-white' : 'text-[#42495a] hover:bg-[#f7fbfc]'}`}
+                  className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-black ${activeSection === section.id ? 'bg-brand-purple text-white' : 'text-brand-purple hover:bg-lavender/50'}`}
                   onClick={() => setActiveSection(section.id)}
                 >
                   <Icon size={17} /> {section.label}
@@ -405,7 +405,7 @@ export default function Marketing() {
                 <button
                   key={action.type}
                   type="button"
-                  className="flex items-center gap-3 rounded-2xl bg-[#fff4f4] px-3 py-2.5 text-left text-sm font-black text-[#d71920] hover:bg-[#ffe8e9]"
+                  className="flex items-center gap-3 rounded-2xl bg-brand-50 px-3 py-2.5 text-left text-sm font-black text-brand-700 hover:bg-brand-100"
                   onClick={() => openEditor(null, action.type)}
                 >
                   <Icon size={17} /> {action.label}
@@ -429,7 +429,7 @@ export default function Marketing() {
                       <button
                         key={module.id}
                         type="button"
-                        className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-black ${activeType === module.id ? 'bg-[#d71920] text-white' : 'text-[#42495a] hover:bg-[#fff4f4] hover:text-[#d71920]'}`}
+                        className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm font-black ${activeType === module.id ? 'bg-brand-500 text-white' : 'text-brand-purple hover:bg-brand-50 hover:text-brand-700'}`}
                         onClick={() => {
                           setActiveType(module.id);
                           setForm({ ...emptyForm, type: module.id });
@@ -482,7 +482,7 @@ export default function Marketing() {
             </div>
             <div className="mt-5 grid gap-3">
               {activeItems.length ? activeItems.map((item) => (
-                <article key={item.id} className="rounded-2xl border border-[#edf0f2] bg-[#f7fbfc] p-4">
+                <article key={item.id} className="rounded-2xl border border-[#edf0f2] bg-lavender/50 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-base font-black text-[#151923]">{item.title}</p>
@@ -492,11 +492,11 @@ export default function Marketing() {
                     <span className="rounded-full bg-[#e7f8ef] px-3 py-1 text-xs font-black text-[#16894d]">{item.effectiveStatus || item.status}</span>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <button className="rounded-xl bg-white px-3 py-2 text-xs font-black text-[#d71920]" onClick={() => openEditor(item)}>Edit</button>
+                    <button className="rounded-xl bg-white px-3 py-2 text-xs font-black text-brand-700" onClick={() => openEditor(item)}>Edit</button>
                     <button className="rounded-xl bg-white px-3 py-2 text-xs font-black text-stone-600" onClick={() => remove(item)}>Delete</button>
                   </div>
                 </article>
-              )) : <p className="rounded-2xl bg-[#f7fbfc] p-6 text-center text-sm font-semibold text-stone-500">No items in this module yet.</p>}
+              )) : <p className="rounded-2xl bg-lavender/50 p-6 text-center text-sm font-semibold text-stone-500">No items in this module yet.</p>}
             </div>
           </section>
           ) : null}
@@ -512,14 +512,14 @@ export default function Marketing() {
                 <h2 className="text-lg font-black">{editingId ? 'Edit marketing item' : 'Create marketing item'}</h2>
                 <p className="mt-1 text-sm font-semibold leading-6 text-stone-500">Fill this once and the system handles scheduling, placement, and customer visibility.</p>
               </div>
-              <button type="button" className="grid h-9 w-9 place-items-center rounded-full bg-[#f7fbfc] text-[#151923]" onClick={() => setEditorOpen(false)} aria-label="Close form">
+              <button type="button" className="grid h-9 w-9 place-items-center rounded-full bg-lavender/50 text-[#151923]" onClick={() => setEditorOpen(false)} aria-label="Close form">
                 <X size={20} />
               </button>
             </div>
             <div className="mt-5 grid gap-5">
               <section className="grid gap-3">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-wide text-[#d71920]">1. Campaign identity</p>
+                  <p className="text-xs font-black uppercase tracking-wide text-brand-700">1. Campaign identity</p>
                   <p className="mt-1 text-xs font-semibold text-stone-500">These details help staff identify the campaign internally and help customers understand it externally.</p>
                 </div>
                 <label>
@@ -541,7 +541,7 @@ export default function Marketing() {
 
               <section className="grid gap-3 border-t border-[#edf0f2] pt-5">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-wide text-[#d71920]">2. Schedule and priority</p>
+                  <p className="text-xs font-black uppercase tracking-wide text-brand-700">2. Schedule and priority</p>
                   <p className="mt-1 text-xs font-semibold text-stone-500">Control when the campaign appears and how strongly it competes for customer attention.</p>
                 </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -572,19 +572,19 @@ export default function Marketing() {
 
               <section className="grid gap-3 border-t border-[#edf0f2] pt-5">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-wide text-[#d71920]">3. Creative and action</p>
+                  <p className="text-xs font-black uppercase tracking-wide text-brand-700">3. Creative and action</p>
                   <p className="mt-1 text-xs font-semibold text-stone-500">Add the visual and the tap target customers will see.</p>
                 </div>
               <div>
                 <span className="label">Campaign image, banner, or prize image</span>
                 <p className="mt-1 text-xs font-semibold text-stone-500">Upload the image used for homepage banners, campaign cards, flash deals, or spin-wheel prizes.</p>
-                <div className="mt-1 rounded-2xl border border-dashed border-[#dbe5e8] bg-[#f7fbfc] p-3">
+                <div className="mt-1 rounded-2xl border border-dashed border-line bg-lavender/50 p-3">
                   {form.imageUrl ? (
                     <div className="relative overflow-hidden rounded-xl">
                       <img className="h-36 w-full object-cover" src={form.imageUrl} alt="Marketing creative preview" />
                       <button
                         type="button"
-                        className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white text-[#d71920] shadow-sm"
+                        className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white text-brand-700 shadow-sm"
                         onClick={() => setForm({ ...form, imageUrl: '' })}
                         aria-label="Remove uploaded image"
                       >
@@ -593,14 +593,14 @@ export default function Marketing() {
                     </div>
                   ) : (
                     <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl bg-white px-4 py-6 text-center">
-                      <ImagePlus className="text-[#d71920]" size={28} />
+                      <ImagePlus className="text-brand-700" size={28} />
                       <span className="mt-2 text-sm font-black text-[#151923]">{imageUploading ? 'Uploading image...' : 'Upload image'}</span>
                       <span className="mt-1 text-xs font-semibold text-stone-500">Use this for banners, prize images, and campaign creatives.</span>
                       <input className="hidden" type="file" accept="image/*" disabled={imageUploading} onChange={(event) => uploadMarketingImage(event.target.files?.[0])} />
                     </label>
                   )}
                   {form.imageUrl ? (
-                    <label className="mt-3 flex h-10 cursor-pointer items-center justify-center rounded-xl bg-white text-xs font-black text-[#d71920]">
+                    <label className="mt-3 flex h-10 cursor-pointer items-center justify-center rounded-xl bg-white text-xs font-black text-brand-700">
                       {imageUploading ? 'Uploading image...' : 'Replace image'}
                       <input className="hidden" type="file" accept="image/*" disabled={imageUploading} onChange={(event) => uploadMarketingImage(event.target.files?.[0])} />
                     </label>
@@ -623,7 +623,7 @@ export default function Marketing() {
 
               <section className="grid gap-3 border-t border-[#edf0f2] pt-5">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-wide text-[#d71920]">4. Targeting and offer rules</p>
+                  <p className="text-xs font-black uppercase tracking-wide text-brand-700">4. Targeting and offer rules</p>
                   <p className="mt-1 text-xs font-semibold text-stone-500">Define who gets the offer and what type of campaign, reward, or coupon it is.</p>
                 </div>
               <label>

@@ -183,9 +183,9 @@ export default function Menu() {
       </form>
       <div className="mb-5 flex flex-wrap gap-2">
         {categories.map((category) => (
-          <label key={category.id} className="flex items-center gap-2 rounded-xl border border-[#dbe5e8] bg-white px-3 py-2 text-sm font-semibold">
+          <label key={category.id} className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold">
             <span>{category.name}</span>
-            <select className="h-8 rounded-lg border border-[#dbe5e8] bg-brand-50 px-2 text-xs font-black uppercase" disabled={savingCategoryId === category.id} value={category.kind || 'FOOD'} onChange={(e) => updateCategoryKind(category, e.target.value)}>
+            <select className="h-8 rounded-lg border border-line bg-brand-50 px-2 text-xs font-black uppercase" disabled={savingCategoryId === category.id} value={category.kind || 'FOOD'} onChange={(e) => updateCategoryKind(category, e.target.value)}>
               <option value="FOOD">Food</option>
               <option value="DRINK">Drink</option>
               <option value="OTHER">Other</option>
@@ -269,7 +269,7 @@ export default function Menu() {
             <label className="label">Description</label>
             <textarea className="input mt-1 h-24 py-3" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </div>
-          <div className="rounded-xl border border-[#dbe5e8] bg-brand-50 p-3">
+          <div className="rounded-xl border border-line bg-brand-50 p-3">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <label className="label">Meal variations</label>
@@ -292,10 +292,10 @@ export default function Menu() {
           <div>
             <label className="label">Product image</label>
             <div className="mt-1 grid gap-3 sm:grid-cols-[96px_1fr]">
-              <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-xl border border-[#dbe5e8] bg-brand-50">
+              <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-xl border border-line bg-brand-50">
                 {form.imageUrl ? <img className="h-full w-full object-cover" src={form.imageUrl} alt="Menu item preview" /> : <Plus className="text-brand-500" size={24} />}
               </div>
-              <label className="flex min-h-24 cursor-pointer flex-col justify-center rounded-xl border border-dashed border-[#dbe5e8] bg-white px-4 text-sm font-semibold text-[#6f7a86] hover:border-brand-500">
+              <label className="flex min-h-24 cursor-pointer flex-col justify-center rounded-xl border border-dashed border-line bg-white px-4 text-sm font-semibold text-muted hover:border-brand-500">
                 <span className="font-black text-[#151923]">{uploading ? uploadStatus : form.imageUrl ? 'Image uploaded' : 'Upload image'}</span>
                 <span className="mt-1 text-xs">PNG, JPG, or WEBP up to 5MB.</span>
                 <input className="hidden" type="file" accept="image/*" disabled={uploading} onChange={(e) => uploadImage(e.target.files?.[0])} />

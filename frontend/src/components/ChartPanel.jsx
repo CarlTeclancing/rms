@@ -1,3 +1,4 @@
+import tokens from '../../../shared/designTokens.json';
 import {
   BarElement,
   CategoryScale,
@@ -19,15 +20,15 @@ const baseOptions = {
   maintainAspectRatio: false,
   plugins: {
     legend: { display: false },
-    tooltip: { backgroundColor: '#2D0050', padding: 10 }
+    tooltip: { backgroundColor: tokens.colors.primaryDark, padding: 10 }
   },
   scales: {
-    x: { grid: { display: false }, ticks: { color: '#78716c' } },
-    y: { grid: { color: '#e7e5e4' }, ticks: { color: '#78716c' }, beginAtZero: true }
+    x: { grid: { display: false }, ticks: { color: tokens.colors.muted } },
+    y: { grid: { color: tokens.colors.border }, ticks: { color: tokens.colors.muted }, beginAtZero: true }
   }
 };
 
-export function ChartPanel({ title, labels, values, type = 'bar', color = '#d71920' }) {
+export function ChartPanel({ title, labels, values, type = 'bar', color = tokens.colors.primary }) {
   const data = {
     labels,
     datasets: [
