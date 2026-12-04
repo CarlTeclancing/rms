@@ -92,7 +92,7 @@ android {
         applicationId 'com.chopasap.mobile'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
+        versionCode 4
         versionName "1.0.0"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
@@ -105,10 +105,18 @@ android {
             keyPassword 'android'
         }
         release {
-            def uploadStoreFile = project.findProperty('CHOPASAP_UPLOAD_STORE_FILE') ?: System.getenv('CHOPASAP_UPLOAD_STORE_FILE')
-            def uploadStorePassword = project.findProperty('CHOPASAP_UPLOAD_STORE_PASSWORD') ?: System.getenv('CHOPASAP_UPLOAD_STORE_PASSWORD')
-            def uploadKeyAlias = project.findProperty('CHOPASAP_UPLOAD_KEY_ALIAS') ?: System.getenv('CHOPASAP_UPLOAD_KEY_ALIAS')
-            def uploadKeyPassword = project.findProperty('CHOPASAP_UPLOAD_KEY_PASSWORD') ?: System.getenv('CHOPASAP_UPLOAD_KEY_PASSWORD')
+            def uploadStoreFile = project.findProperty('CHOPASAP_UPLOAD_STORE_FILE')
+                ?: System.getenv('CHOPASAP_UPLOAD_STORE_FILE')
+                ?: System.getenv('EAS_BUILD_ANDROID_KEYSTORE_PATH')
+            def uploadStorePassword = project.findProperty('CHOPASAP_UPLOAD_STORE_PASSWORD')
+                ?: System.getenv('CHOPASAP_UPLOAD_STORE_PASSWORD')
+                ?: System.getenv('EAS_BUILD_ANDROID_KEYSTORE_PASSWORD')
+            def uploadKeyAlias = project.findProperty('CHOPASAP_UPLOAD_KEY_ALIAS')
+                ?: System.getenv('CHOPASAP_UPLOAD_KEY_ALIAS')
+                ?: System.getenv('EAS_BUILD_ANDROID_KEY_ALIAS')
+            def uploadKeyPassword = project.findProperty('CHOPASAP_UPLOAD_KEY_PASSWORD')
+                ?: System.getenv('CHOPASAP_UPLOAD_KEY_PASSWORD')
+                ?: System.getenv('EAS_BUILD_ANDROID_KEY_PASSWORD')
 
             if (uploadStoreFile && uploadStorePassword && uploadKeyAlias && uploadKeyPassword) {
                 storeFile file(uploadStoreFile)
@@ -123,8 +131,8 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            if (!signingConfigs.release.storeFile) {
-                throw new GradleException("Release signing is not configured. Set CHOPASAP_UPLOAD_STORE_FILE, CHOPASAP_UPLOAD_STORE_PASSWORD, CHOPASAP_UPLOAD_KEY_ALIAS, and CHOPASAP_UPLOAD_KEY_PASSWORD.")
+            if (!signingConfigs.release.storeFile && System.getenv('EAS_BUILD') != 'true') {
+                throw new GradleException("Release signing is not configured. Provide the CHOPASAP_UPLOAD_* properties or EAS-managed Android signing credentials.")
             }
             signingConfig signingConfigs.release
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'

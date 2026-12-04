@@ -1628,7 +1628,7 @@ function AppContent() {
   const shareMeal = async (item) => {
     await Share.share({
       title: item.name,
-      message: `Order ${item.name} on ChopASAP: ${portalUrl}/?meal=${item.id}`
+      message: `Order ${item.name} on ChopASAP: ${portalUrl}/share/meal/${encodeURIComponent(item.id)}`
     });
   };
 
@@ -2398,6 +2398,7 @@ function HomeView({ items, popularItems, menuCategories, favorites, promotions, 
 }
 
 function PopularMealSections({ items, onOpen }) {
+  const { width: screenWidth } = useWindowDimensions();
   const { mostOrdered, mostViewed } = mealPopularitySections(items);
   const sections = [
     { title: 'Most ordered meals', field: 'orderCount', icon: 'cart-outline', label: 'orders', items: mostOrdered },
@@ -2409,7 +2410,7 @@ function PopularMealSections({ items, onOpen }) {
       return sum + (Number.isFinite(value) && value > 0 ? value : 0);
     }, 0);
     return (
-      <View key={section.field} style={styles.popularSection}>
+      <View key={section.field} style={[styles.popularSection, { width: screenWidth, marginLeft: -16 }]}>
         <View style={styles.popularHeader}>
           <View style={styles.popularHeading}>
             <View style={styles.popularIcon}><Ionicons name={section.icon} size={19} color={tokens.colors.primaryDark} /></View>
@@ -3315,7 +3316,7 @@ const styles = StyleSheet.create({
   marginHorizontal: 8,
   marginBottom: 10,
   },
-  popularSection: { marginTop: 18, marginBottom: 6, padding: 14, borderRadius: 22, backgroundColor: 'rgba(243,236,249,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)', shadowColor: '#5c3475', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 7 }, elevation: 3 },
+  popularSection: { width: '100%', alignSelf: 'stretch', marginTop: 18, marginBottom: 6, padding: 14, borderRadius: 0, backgroundColor: 'rgba(243,236,249,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
   popularHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 },
   popularHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   popularIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.72)', borderWidth: 1, borderColor: 'rgba(89,52,117,0.12)' },

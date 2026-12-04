@@ -1,17 +1,25 @@
 {
   "name": "ChopASAP",
   "short_name": "ChopASAP",
-  "description": "Order meals from ChopASAP.",
+  "id": "/",
+  "description": "Order meals, track deliveries, and earn rewards with ChopASAP.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#F8F9FB",
   "theme_color": "#f06000",
+  "categories": ["food", "shopping"],
   "icons": [
     {
-      "src": "/chopasap-logo.png",
-      "sizes": "1080x1080",
+      "src": "/icons/chopasap-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/chopasap-512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     }
