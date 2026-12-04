@@ -12,7 +12,15 @@ const menuInclude = {
   category: true,
   reviews: {
     orderBy: { createdAt: 'desc' },
-    take: 3
+    take: 3,
+    select: {
+      id: true,
+      menuItemId: true,
+      customerName: true,
+      rating: true,
+      comment: true,
+      createdAt: true
+    }
   },
   _count: { select: { reviews: true } }
 };
@@ -227,7 +235,15 @@ export const listMealReviews = asyncHandler(async (req, res) => {
   const reviews = await prisma.mealReview.findMany({
     where: { menuItemId: req.params.menuItemId },
     orderBy: { createdAt: 'desc' },
-    take: 100
+    take: 100,
+    select: {
+      id: true,
+      menuItemId: true,
+      customerName: true,
+      rating: true,
+      comment: true,
+      createdAt: true
+    }
   });
   res.json({ items: reviews, ...reviewSummary(reviews, reviews.length) });
 });

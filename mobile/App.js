@@ -3,6 +3,7 @@ import { loyaltyQuote, loyaltyRules } from '../shared/loyalty';
 import { displayedPopularityCount, mealPopularitySections } from '../shared/mealPopularity';
 import tokens from '../shared/designTokens.json';
 import mealGreetings from '../shared/mealGreetings.json';
+import privacyPolicy from '../shared/customerPrivacy.json';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
@@ -1066,6 +1067,7 @@ function AppContent() {
   const [promotionOpen, setPromotionOpen] = useState(false);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [privacyPolicyOpen, setPrivacyPolicyOpen] = useState(false);
   const [flashSaleOpen, setFlashSaleOpen] = useState(false);
   const [fulfillment, setFulfillment] = useState('delivery');
   const [orderForm, setOrderForm] = useState({ customerName: '', customerPhone: '', customerEmail: '', deliveryAddress: '', deliveryNote: '', isGift: false, recipientName: '', recipientPhone: '', recipientAddress: '' });
@@ -2110,9 +2112,22 @@ function AppContent() {
             onShareReferral={shareReferral}
             onPickAvatar={pickAvatar}
             onUpdateProfile={updateProfile}
+            onOpenPrivacyPolicy={() => {
+              setProfileOpen(false);
+              setPrivacyPolicyOpen(true);
+            }}
+            onRequestAccountDeletion={() => {
+              const supportPhone = cleanPhone(settings.supportPhone || '+237671286999');
+              const message = encodeURIComponent(`I would like to request deletion of my ChopASAP account. Registered phone: ${customer.phone || 'please verify with me'}.`);
+              Linking.openURL(`https://wa.me/${supportPhone}?text=${message}`).catch(error => {
+                console.warn('Could not open WhatsApp for account deletion request', error);
+                Alert.alert('ChopASAP', `Could not open WhatsApp. Please call ${settings.supportPhone || '+237 671 286 999'} to request account deletion.`);
+              });
+            }}
             onNavigate={(id) => { setProfileOpen(false); if (id === 'notifications') setNotificationsOpen(true); else setTab(id); }}
             onSwitchAccount={() => Alert.alert('Log out?', 'Your saved orders will remain on your account.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: switchAccount }])}
           />
+          <PrivacyPolicyModal visible={privacyPolicyOpen} onClose={() => setPrivacyPolicyOpen(false)} />
           <SuccessModal
             visible={Boolean(checkoutSuccess)}
             language={language}
@@ -2855,7 +2870,7 @@ function SupportView({ settings, language, onReserve, onPromote }) {
   );
 }
 
-function ProfileView({ customer, customerForm, setCustomerForm, language, chooseLanguage, profileTab, setProfileTab, rank, orders, referralLink, saving, onShareReferral, onPickAvatar, onUpdateProfile, onSwitchAccount, onNavigate }) {
+function ProfileView({ customer, customerForm, setCustomerForm, language, chooseLanguage, profileTab, setProfileTab, rank, orders, referralLink, saving, onShareReferral, onPickAvatar, onUpdateProfile, onSwitchAccount, onOpenPrivacyPolicy, onRequestAccountDeletion, onNavigate }) {
   return (
     <View>
       <View style={styles.profileHeader}>
@@ -2884,6 +2899,11 @@ function ProfileView({ customer, customerForm, setCustomerForm, language, choose
       </View>
       <LoyaltyCard customer={customer} collapsible />
       <View style={styles.accountLinks}>{[['favorites','heart-outline','Favourites'],['support','headset-outline','Contact support'],['orders','receipt-outline','Order history'],['notifications','notifications-outline','Notifications']].map(([id,icon,label]) => <Pressable key={id} style={styles.accountLink} onPress={() => onNavigate(id)}><Ionicons name={icon} size={20} color={brandRed} /><Text style={styles.cardTitle}>{label}</Text><Ionicons name="chevron-forward" size={18} color={tokens.colors.muted} /></Pressable>)}</View>
+      <Pressable style={styles.accountLink} onPress={onOpenPrivacyPolicy}>
+        <Ionicons name="shield-checkmark-outline" size={20} color={brandRed} />
+        <Text style={styles.cardTitle}>Privacy Policy</Text>
+        <Ionicons name="chevron-forward" size={18} color={tokens.colors.muted} />
+      </Pressable>
       <View style={styles.segment}>
         <Pressable style={[styles.segmentButton, profileTab === 'referral' && styles.segmentActive]} onPress={() => setProfileTab('referral')}>
           <Text style={[styles.segmentText, profileTab === 'referral' && styles.segmentTextActive]}>{t(language, 'shareReferral')}</Text>
@@ -2923,6 +2943,11 @@ function ProfileView({ customer, customerForm, setCustomerForm, language, choose
           </Pressable>
         </View>
       )}
+      <Pressable style={styles.accountLink} onPress={onRequestAccountDeletion}>
+        <Ionicons name="trash-outline" size={20} color={brandRed} />
+        <Text style={styles.cardTitle}>Request account deletion</Text>
+        <Ionicons name="chevron-forward" size={18} color={tokens.colors.muted} />
+      </Pressable>
     </View>
   );
 }
@@ -2937,6 +2962,31 @@ function ProfileModal({ visible, onClose, ...profileProps }) {
         </View>
         <ScrollView contentContainerStyle={styles.checkoutBody}>
           <ProfileView {...profileProps} />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function PrivacyPolicyModal({ visible, onClose }) {
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={styles.detailScreen}>
+        <View style={styles.checkoutHeader}>
+          <Text style={styles.pageTitle}>Privacy Policy</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close privacy policy" onPress={onClose}>
+            <Ionicons name="close" size={26} color="#111" />
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.checkoutBody}>
+          <Text style={styles.cardCopy}>Last updated: {privacyPolicy.updated}</Text>
+          <Text style={styles.cardCopy}>{privacyPolicy.introduction}</Text>
+          {privacyPolicy.sections.map(section => (
+            <View key={section.title} style={styles.card}>
+              <Text style={styles.cardTitle}>{section.title}</Text>
+              <Text style={styles.cardCopy}>{section.body}</Text>
+            </View>
+          ))}
         </ScrollView>
       </SafeAreaView>
     </Modal>

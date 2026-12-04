@@ -9,6 +9,7 @@ import tokens from '../../shared/designTokens.json';
 import AuthMealBackdrop from './AuthMealBackdrop';
 import GuestMeals from './GuestMeals';
 import terms from '../../shared/customerTerms.json';
+import privacy from '../../shared/customerPrivacy.json';
 
 const brandColor = tokens.colors.primary;
 
@@ -25,7 +26,7 @@ export function AuthSplash() {
 export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverMode, items = [] }) {
   const [screen, setScreen] = useState('welcome');
   const [query, setQuery] = useState('');
-  const [termsReturn, setTermsReturn] = useState('welcome');
+  const [legalReturn, setLegalReturn] = useState('welcome');
   const [activeMealIndex, setActiveMealIndex] = useState(0);
 
   const carouselMeals = items.filter(item => item.imageUrl);
@@ -59,7 +60,8 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
   const scrollRef = useRef(null);
   const scrollToTop = () => requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
   useEffect(() => { scrollToTop(); }, [screen]);
-  const openTerms = () => { setTermsReturn(screen); setScreen('terms'); };
+  const openLegal = legalScreen => { setLegalReturn(screen); setScreen(legalScreen); };
+  const legalDocument = screen === 'terms' ? terms : privacy;
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
   const valid = form.name.trim().length >= 2 && form.phone.replace(/\D/g, '').length >= 6 && (screen !== 'email' || emailValid);
   const field = (key, label, keyboardType = 'default') => <View style={s.field} key={key}>
@@ -82,10 +84,10 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
           </View>
           <Text style={s.unavailable}>Google sign-in coming soon</Text>
           <Pressable accessibilityRole="button" onPress={() => setScreen('nearby')} style={s.nearby}><Text style={s.link}>Search Nearby</Text></Pressable>
-          <Text style={s.terms}>By using ChopASAP, you agree to our <Text accessibilityRole="link" style={s.termsLink} onPress={openTerms}>terms and conditions</Text>.</Text>
+          <Text style={s.terms}>By using ChopASAP, you agree to our <Text accessibilityRole="link" style={s.termsLink} onPress={() => openLegal('terms')}>terms and conditions</Text>. Read our <Text accessibilityRole="link" style={s.termsLink} onPress={() => openLegal('privacy')}>privacy policy</Text>.</Text>
         </View>
       </> : <View style={s.form}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={saving} onPress={() => setScreen(screen === 'terms' ? termsReturn : 'welcome')} style={s.back}><Ionicons name="chevron-back" size={24} color={brandColor} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={saving} onPress={() => setScreen(['terms', 'privacy'].includes(screen) ? legalReturn : 'welcome')} style={s.back}><Ionicons name="chevron-back" size={24} color={brandColor} /></Pressable>
 {['email', 'phone'].includes(screen) ? (
   mealCarousel
 ) : (
@@ -95,13 +97,13 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
     resizeMode="contain"
   />
 )}        
-      <Text style={s.formTitle}>{screen === 'nearby' ? 'Search Nearby' : screen === 'terms' ? 'Terms and conditions' : 'Sign up or log in'}</Text>
-        {screen === 'nearby' ? <GuestMeals items={items} query={query} onQuery={setQuery} onLogin={() => setScreen('phone')} onNavigate={scrollToTop} /> : screen === 'terms' ? <View style={{ gap: 20 }}>
-          <Text style={s.copy}>Last updated: {terms.updated}</Text><Text style={s.copy}>{terms.introduction}</Text>
-          {terms.sections.map(section => <View key={section.title} style={{ gap: 8 }}><Text accessibilityRole="header" style={s.termsHeading}>{section.title}</Text><Text style={s.copy}>{section.body}</Text></View>)}
+      <Text style={s.formTitle}>{screen === 'nearby' ? 'Search Nearby' : screen === 'terms' ? 'Terms and conditions' : screen === 'privacy' ? 'Privacy policy' : 'Sign up or log in'}</Text>
+        {screen === 'nearby' ? <GuestMeals items={items} query={query} onQuery={setQuery} onLogin={() => setScreen('phone')} onNavigate={scrollToTop} /> : ['terms', 'privacy'].includes(screen) ? <View style={{ gap: 20 }}>
+          <Text style={s.copy}>Last updated: {legalDocument.updated}</Text><Text style={s.copy}>{legalDocument.introduction}</Text>
+          {legalDocument.sections.map(section => <View key={section.title} style={{ gap: 8 }}><Text accessibilityRole="header" style={s.termsHeading}>{section.title}</Text><Text style={s.copy}>{section.body}</Text></View>)}
         </View> : <>
           <Text style={s.copy}>No password required. Enter your details to continue.</Text>
-          <Text style={s.terms}>By continuing, you agree to our <Text accessibilityRole="link" style={s.termsLink} onPress={openTerms}>terms and conditions</Text>.</Text>
+          <Text style={s.terms}>By continuing, you agree to our <Text accessibilityRole="link" style={s.termsLink} onPress={() => openLegal('terms')}>terms and conditions</Text> and acknowledge our <Text accessibilityRole="link" style={s.termsLink} onPress={() => openLegal('privacy')}>privacy policy</Text>.</Text>
           {screen === 'email' && field('email', 'Email', 'email-address')}
           {field('name', 'Name')}
           {field('phone', 'Phone number', 'phone-pad')}
