@@ -118,7 +118,7 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#fff' }, scroll: { flexGrow: 1, width: '100%', maxWidth: 500, alignSelf: 'center', paddingBottom: 16 },
   hero: { width: 150, height: 150, alignSelf: 'center', marginTop: 32, marginBottom: 8 },
-  body: { paddingHorizontal: 24 }, title: { color: '#050505', fontSize: 22, lineHeight: 36, fontWeight: '600', textAlign: 'center', marginTop: 16 },
+  body: { paddingHorizontal: 24 }, title: { color: '#050505', fontSize: 22, lineHeight: 32, fontWeight: '600', textAlign: 'center', marginTop: 16 },
   actions: { gap: 17, marginTop: 26 }, button: { minHeight: 45, borderRadius: 12, borderWidth: 1, borderColor: brandColor, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 42, paddingVertical: 12 }, primary: { backgroundColor: brandColor, minHeight: 48 },
   buttonIcon: { position: 'absolute', left: 15 }, buttonText: { color: brandColor, fontSize: 14, textAlign: 'center' }, unavailable: { fontSize: 11, color: '#777', textAlign: 'center', marginTop: 6 },
   nearby: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, link: { color: '#333', fontSize: 14, textDecorationLine: 'underline' },
@@ -139,7 +139,7 @@ carouselOverlay: {
   ...StyleSheet.absoluteFillObject,
   backgroundColor: 'rgba(0, 0, 0, 0.08)',
 },
-  terms: { fontSize: 12, lineHeight: 18, color: '#333' }, termsLink: { color: tokens.colors.primaryDark, textDecorationLine: 'underline' },
+  terms: { fontSize: 12, lineHeight: 18, color: '#333', textAlign: 'center' }, termsLink: { color: tokens.colors.primaryDark, textDecorationLine: 'underline' },
   form: { padding: 24, gap: 16 }, back: { width: 44, height: 44, justifyContent: 'center' }, formBrand: { width: 130, height: 130, alignSelf: 'center' }, formTitle: { fontSize: 26, fontWeight: '600', textAlign: 'center', color: '#111' },
   copy: { fontSize: 14, lineHeight: 21, color: '#666' }, field: { gap: 8 }, label: { fontSize: 14, color: '#222', fontWeight: '500' }, input: { minHeight: 50, borderWidth: 1, borderColor: '#ddd', borderRadius: 12, paddingHorizontal: 14, color: '#111', fontSize: 16, backgroundColor: '#fff' }, meal: { gap: 8, paddingVertical: 16, borderBottomWidth: 1, borderColor: '#eee' },
   splash: { flex: 1, backgroundColor: '#fff' }, splashArt: { position: 'absolute', top: '24%', alignSelf: 'center', width: 185, height: 218, justifyContent: 'flex-end', alignItems: 'center' }, brand: { width: 185, height: 185 }, cart: { width: 150, height: 101, marginBottom: 32 }, credit: { position: 'absolute', bottom: '9%', alignSelf: 'center', alignItems: 'center', gap: 8 }, by: { fontSize: 10, color: '#111' }, creator: { color: '#0878ff', fontSize: 20, fontWeight: '800' }

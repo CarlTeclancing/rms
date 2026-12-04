@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, AppState, StyleSheet, View } from 'react-native';
 
-export default function AuthMealBackdrop({ items, compact = false }) {
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, AppState, Image, StyleSheet, View } from 'react-native';
+
+export default function AuthMealBackdrop({ items = [], compact = false }) {
   const [index, setIndex] = useState(0);
   const [failed, setFailed] = useState([]);
-  const [reduceMotion, setReduceMotion] = useState(true);
   const [appState, setAppState] = useState(AppState.currentState);
+  const [containerWidth, setContainerWidth] = useState(0);
 
-  const opacity = useRef(new Animated.Value(1)).current;
+  const slideX = useRef(new Animated.Value(0)).current;
 
   const photos = useMemo(
     () => [
@@ -18,68 +19,87 @@ export default function AuthMealBackdrop({ items, compact = false }) {
       )
     ].filter(url => !failed.includes(url)),
     [items, failed]
-  );  
-  console.log('Available carousel images:', photos.length, photos);
-  const photo = photos.length ? photos[index % photos.length] : null;
+  );
+
+  const currentIndex = photos.length ? index % photos.length : 0;
+  const currentPhoto = photos[currentIndex];
+  const nextPhoto = photos.length > 1
+    ? photos[(currentIndex + 1) % photos.length]
+    : currentPhoto;
 
   useEffect(() => {
-    let mounted = true;
-
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(value => {
-        if (mounted) setReduceMotion(value);
-      })
-      .catch(() => {});
-
-    const motion = AccessibilityInfo.addEventListener(
-      'reduceMotionChanged',
-      setReduceMotion
-    );
-
     const state = AppState.addEventListener('change', setAppState);
-
-    return () => {
-      mounted = false;
-      motion.remove();
-      state.remove();
-    };
+    return () => state.remove();
   }, []);
 
   useEffect(() => {
-    if (reduceMotion || appState !== 'active' || photos.length < 2) return;
-
-    const timer = setInterval(() => {
-      setIndex(current => (current + 1) % photos.length);
-    }, 4000);
-
-    return () => clearInterval(timer);
-  }, [photos.length, reduceMotion, appState]);
+    setIndex(current => photos.length ? current % photos.length : 0);
+    slideX.setValue(0);
+  }, [photos.length, slideX]);
 
   useEffect(() => {
-    opacity.setValue(reduceMotion ? 1 : 0);
+    if (photos.length < 2 || containerWidth === 0 || appState !== 'active') {
+      return;
+    }
 
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration: reduceMotion ? 0 : 700,
-      useNativeDriver: true
-    }).start();
+    const timer = setInterval(() => {
+      Animated.timing(slideX, {
+        toValue: -containerWidth,
+        duration: 400,
+        useNativeDriver: true
+      }).start(({ finished }) => {
+        if (finished) {
+          setIndex(current => (current + 1) % photos.length);
+          slideX.setValue(0);
+        }
+      });
+    }, 4000);
 
-    return () => opacity.stopAnimation();
-  }, [photo, reduceMotion, opacity]);
+    return () => {
+      clearInterval(timer);
+      slideX.stopAnimation();
+      slideX.setValue(0);
+    };
+  }, [photos.length, containerWidth, appState, slideX]);
+
+  const handleImageError = (url) => {
+    setFailed(current =>
+      current.includes(url) ? current : [...current, url]
+    );
+  };
 
   return (
-    <View style={[styles.hero, compact && styles.compact]}>
-      {photo && (
-        <Animated.Image
-          key={photo}
-          source={{ uri: photo }}
-          style={[styles.photo, { opacity }]}
-          resizeMode="cover"
-          accessible={false}
-          onError={() => setFailed(current => [...current, photo])}
-        />
-      )}
+    <View
+      style={[styles.hero, compact && styles.compact]}
+      onLayout={event => setContainerWidth(event.nativeEvent.layout.width)}
+    >
+      {photos.length > 0 && (
+        <Animated.View
+          style={[
+            styles.track,
+            {
+              width: containerWidth * 2,
+              transform: [{ translateX: slideX }]
+            }
+          ]}
+        >
+          <Image
+            source={{ uri: currentPhoto }}
+            style={{ width: containerWidth, height: '100%' }}
+            resizeMode="cover"
+            onError={() => handleImageError(currentPhoto)}
+          />
 
+          {photos.length > 1 && (
+            <Image
+              source={{ uri: nextPhoto }}
+              style={{ width: containerWidth, height: '100%' }}
+              resizeMode="cover"
+              onError={() => handleImageError(nextPhoto)}
+            />
+          )}
+        </Animated.View>
+      )}
       <View style={styles.wash} pointerEvents="none" />
     </View>
   );
@@ -100,18 +120,13 @@ const styles = StyleSheet.create({
     borderRadius: 20
   },
 
-  photo: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: '100%',
-    height: '100%'
+  track: {
+    height: '100%',
+    flexDirection: 'row'
   },
 
   wash: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255,255,255,0.08)'
+    backgroundColor: 'rgba(255,255,255,0.30)'
   }
 });
