@@ -216,6 +216,9 @@ const categoryIconSources = {
   'Mains': require('./assets/icons/mains.png'),
   'Sweet Drinks': require('./assets/icons/sweet-drinks.png'),
   'Western': require('./assets/icons/western.png'),
+  'Alcohol': require('./assets/icons/alcohol.png'),
+  'Ice Cream': require('./assets/icons/ice-cream.png'),
+  'Grocery': require('./assets/icons/grocery.png'),
 };
 
 
