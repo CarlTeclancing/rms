@@ -118,7 +118,7 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#fff' }, scroll: { flexGrow: 1, width: '100%', maxWidth: 500, alignSelf: 'center', paddingBottom: 16 },
   hero: { width: 150, height: 150, alignSelf: 'center', marginTop: 32, marginBottom: 8 },
-  body: { paddingHorizontal: 24 }, title: { color: '#050505', fontSize: 25, lineHeight: 36, fontWeight: '600', textAlign: 'center', marginTop: 16 },
+  body: { paddingHorizontal: 24 }, title: { color: '#050505', fontSize: 22, lineHeight: 36, fontWeight: '600', textAlign: 'center', marginTop: 16 },
   actions: { gap: 17, marginTop: 26 }, button: { minHeight: 45, borderRadius: 12, borderWidth: 1, borderColor: brandColor, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 42, paddingVertical: 12 }, primary: { backgroundColor: brandColor, minHeight: 48 },
   buttonIcon: { position: 'absolute', left: 15 }, buttonText: { color: brandColor, fontSize: 14, textAlign: 'center' }, unavailable: { fontSize: 11, color: '#777', textAlign: 'center', marginTop: 6 },
   nearby: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, link: { color: '#333', fontSize: 14, textDecorationLine: 'underline' },
