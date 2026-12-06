@@ -550,6 +550,8 @@ function MealDetail({ item, visible, customer, settings, language, onClose, onAd
                     <Pressable
                       key={meal.id}
                       style={styles.relatedMealCard}
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${meal.name}, ${fcfa(meal.price)}`}
                       onPress={() => onOpenRelated(meal)}
                     >
                     <Image
@@ -565,6 +567,7 @@ function MealDetail({ item, visible, customer, settings, language, onClose, onAd
                     <Text style={styles.relatedMealPrice}>
                       {fcfa(meal.price)}
                     </Text>
+                    {meal.isAvailable === false && <Text style={styles.relatedMealStatus}>Unavailable</Text>}
                     </Pressable>
                   ))}
                   </ScrollView>
@@ -3334,26 +3337,27 @@ const styles = StyleSheet.create({
   accountLinks: { gap: 12, marginBottom: 16 },
   accountLink: { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 56, padding: 16, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: tokens.colors.border },
   relatedMealRail: {
-    gap: 12,
+    gap: 10,
     paddingVertical: 10,
     paddingRight: 16,
   },
   relatedMealCard: {
-  width: 115,
+  width: 128,
   padding: 0,
   borderRadius: 12,
   backgroundColor: '#fff',
   borderWidth: 1,
   borderColor: '#D1D5DB',
-  marginBottom: 10,
   overflow: 'hidden',
   },
   relatedMealImage: {
   width: '100%',
-  height: 85,
+  height: 88,
   },
   relatedMealName: {
   fontSize: 12,
+  lineHeight: 17,
+  minHeight: 34,
   fontWeight: '600',
   color: tokens.colors.text,
   marginHorizontal: 8,
@@ -3367,6 +3371,7 @@ const styles = StyleSheet.create({
   marginHorizontal: 8,
   marginBottom: 10,
   },
+  relatedMealStatus: { fontSize: 11, color: '#737373', marginHorizontal: 8, marginBottom: 8 },
   popularSection: { width: '100%', alignSelf: 'stretch', marginTop: 18, marginBottom: 6, padding: 14, borderRadius: 0, backgroundColor: 'rgba(243,236,249,0.82)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
   popularHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 },
   popularHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },

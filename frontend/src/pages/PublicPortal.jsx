@@ -1048,7 +1048,16 @@ function MealDetail({
 
           <button className="btn-secondary mt-4" onClick={() => onFavorite(item.id)} aria-pressed={favorite}><Heart size={18} />{favorite ? 'Saved to favourites' : 'Save to favourites'}</button>
           <label className="mt-5 block text-sm font-medium">Special preparation instructions<textarea className="input mt-2 h-24 w-full" maxLength={500} placeholder="Less pepper, no onions?" value={note} onChange={event => onNoteChange(event.target.value)} /></label>
-          {relatedItems.length > 0 && <section className="mt-5"><h2>Related meals</h2><div className="buyer-categories">{relatedItems.map(meal => <button key={meal.id} onClick={() => onOpenRelated(meal)}>{meal.name} ? {fcfa(meal.price)}</button>)}</div></section>}
+          {relatedItems.length > 0 && <section className="mt-5"><h2>Related meals</h2>
+            <div className="buyer-related-rail" tabIndex={0} role="region" aria-label="Related meals">
+              {relatedItems.map(meal => <button type="button" className="buyer-related-card" key={meal.id} onClick={() => onOpenRelated(meal)} aria-label={`View ${meal.name}, ${fcfa(meal.price)}`}>
+                <img src={meal.imageUrl || fallbackImage} alt={meal.name} loading="lazy" />
+                <span className="buyer-related-name">{meal.name}</span>
+                <strong className="buyer-related-price">{fcfa(meal.price)}</strong>
+                {meal.isAvailable === false && <span className="buyer-related-status">Unavailable</span>}
+              </button>)}
+            </div>
+          </section>}
           <section className="mt-7 rounded-2xl bg-[#fff8e8] p-4">
             <div className="flex items-center justify-between gap-3">
               <div>

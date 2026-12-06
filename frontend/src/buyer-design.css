@@ -148,3 +148,10 @@
 .buyer-feed-section .buyer-meal-footer { padding-top: 4px; }
 .buyer-feed-heading { flex-wrap: wrap; }
 @media (max-width: 350px) { .buyer-feed-mosaic { grid-template-columns: 1fr; } }
+
+.buyer-related-rail { display: flex; gap: 10px; overflow-x: auto; padding: 10px 2px; scroll-snap-type: x proximity; }
+.buyer-related-card { flex: 0 0 128px; min-width: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; text-align: left; scroll-snap-align: start; }
+.buyer-related-card img { width: 100%; height: 88px; object-fit: cover; }
+.buyer-related-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; line-height: 17px; min-height: 34px; margin: 8px 8px 4px; font-weight: 600; }
+.buyer-related-price { color: var(--brand); font-size: 12px; margin: auto 8px 10px; padding-top: 4px; }
+.buyer-related-status { font-size: 11px; color: #737373; margin: 0 8px 8px; }
