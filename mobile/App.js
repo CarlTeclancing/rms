@@ -1041,6 +1041,8 @@ function AppContent() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [customer, setCustomer] = useState(null);
+  const [serviceToastVisible, setServiceToastVisible] = useState(false);
+  const serviceToastTimerRef = useRef(null);
   const [customerForm, setCustomerForm] = useState({ name: '', phone: '', address: '', email: '', region: '', city: '', referralCode: '' });
   const [items, setItems] = useState([]);
   const [menuCategories, setMenuCategories] = useState([]);
@@ -1111,6 +1113,31 @@ function AppContent() {
   const socketRef = useRef(null);
   const driverCodeRef = useRef('');
   const driverAgentRef = useRef(null);
+
+  useEffect(() => {
+    if (serviceToastTimerRef.current) clearTimeout(serviceToastTimerRef.current);
+    serviceToastTimerRef.current = null;
+    if (!customer || !isYaoundeLocation(customer.region, customer.city)) {
+      setServiceToastVisible(false);
+      return undefined;
+    }
+
+    setServiceToastVisible(true);
+    serviceToastTimerRef.current = setTimeout(() => {
+      serviceToastTimerRef.current = null;
+      setServiceToastVisible(false);
+    }, 3000);
+    return () => {
+      if (serviceToastTimerRef.current) clearTimeout(serviceToastTimerRef.current);
+      serviceToastTimerRef.current = null;
+    };
+  }, [customer?.id, customer?.region, customer?.city]);
+
+  const dismissServiceToast = () => {
+    if (serviceToastTimerRef.current) clearTimeout(serviceToastTimerRef.current);
+    serviceToastTimerRef.current = null;
+    setServiceToastVisible(false);
+  };
 
   const priceBounds = useMemo(() => {
     const prices = items
@@ -1392,27 +1419,36 @@ function AppContent() {
   };
 
   const refreshCustomer = async (currentCustomer = customer) => {
-    if (!currentCustomer?.name || !currentCustomer?.phone) return null;
-    const response = await api.customerSession({
-      name: currentCustomer.name,
-      phone: currentCustomer.phone,
-      email: currentCustomer.email || '',
-      address: currentCustomer.address || '',
-      region: currentCustomer.region || '',
-      city: currentCustomer.city || '',
-      referralCode: currentCustomer.referralCode || ''
-    });
+    if (!currentCustomer?.id) return null;
+    const response = await api.customer(currentCustomer.id);
     await saveCustomer(response);
     return response;
   };
 
-  const submitCustomer = async () => {
+  const submitCustomerLogin = async () => {
+    if (!customerForm.name.trim() || !customerForm.phone.trim()) {
+      return Alert.alert('ChopASAP', 'Enter your name and phone number to log in.');
+    }
+    setSaving(true);
+    try {
+      const response = await api.customerSession({ name: customerForm.name, phone: customerForm.phone });
+      await saveCustomer(response);
+      await refreshApp();
+      setTab('home');
+    } catch (error) {
+      Alert.alert('ChopASAP', error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submitCustomerRegistration = async () => {
     if (!customerForm.region || !customerForm.city) {
       return Alert.alert('ChopASAP', 'Select your region and city to create your account.');
     }
     setSaving(true);
     try {
-      const response = await api.customerSession(customerForm);
+      const response = await api.registerCustomer(customerForm);
       await saveCustomer(response);
       await refreshApp();
       setTab('home');
@@ -1958,7 +1994,7 @@ function AppContent() {
         <StatusBar style="dark" />
         <LanguagePrompt visible={languagePrompt} language={language} onChoose={chooseLanguage} />
         {!customer ? (
-          <AuthScreens items={items} language={language} form={customerForm} setForm={setCustomerForm} saving={saving} onSubmit={submitCustomer} onDriverMode={openDriverMode} />
+          <AuthScreens items={items} language={language} form={customerForm} setForm={setCustomerForm} saving={saving} onRegister={submitCustomerRegistration} onLogin={submitCustomerLogin} onDriverMode={openDriverMode} />
         ) : (
           <>
           <View style={styles.header}>
@@ -2006,15 +2042,15 @@ function AppContent() {
           >
 
           <View>
-            <View style={[styles.serviceAvailabilityBanner, isYaoundeLocation(customer.region, customer.city) ? styles.serviceAvailable : styles.serviceUnavailable]}>
-              <Text style={styles.serviceAvailabilityText}>
-                {isYaoundeLocation(customer.region, customer.city)
-                  ? 'ChopASAP is currently serving Yaoundé. We check your location once when you place an order.'
-                  : customer.city
+            {!isYaoundeLocation(customer.region, customer.city) ? (
+              <View style={[styles.serviceAvailabilityBanner, styles.serviceUnavailable]}>
+                <Text style={styles.serviceAvailabilityText}>
+                  {customer.city
                     ? `Online ordering is not available in ${customer.city} yet. Orders from this location will not be processed.`
                     : 'Add your region and city in Account details to check whether online ordering is available.'}
-              </Text>
-            </View>
+                </Text>
+              </View>
+            ) : null}
             {tab === 'home' && <MealGreetingSlider />}
           </View>
           <View style={styles.stickySearch}>
@@ -2115,6 +2151,21 @@ function AppContent() {
             {tab === 'support' ? <SupportView settings={settings} language={language} onReserve={() => setReservationOpen(true)} onPromote={() => setPromotionOpen(true)} /> : null}
           </View>
           </ScrollView>
+
+          {serviceToastVisible ? (
+            <View pointerEvents="box-none" style={styles.serviceToastHost}>
+              <View style={styles.serviceToast} accessibilityRole="alert">
+                <Ionicons name="location-outline" size={20} color="#11633B" />
+                <View style={styles.serviceToastCopy}>
+                  <Text style={styles.serviceToastTitle}>Serving Yaoundé</Text>
+                  <Text style={styles.serviceToastText}>We check your location once when you place an order.</Text>
+                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close location notice" onPress={dismissServiceToast} style={styles.serviceToastClose}>
+                  <Ionicons name="close" size={19} color="#11633B" />
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
 
           <BottomTabs tab={checkoutOpen ? 'cart' : profileOpen ? 'account' : tab} cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)} setTab={(id) => { if (id === 'cart') { setCheckoutStep('cart'); setCheckoutOpen(true); } else if (id === 'account') setProfileOpen(true); else setTab(id); }} language={language} activeOrderCount={activeOrderCount} pulse={activeOrderPulse} />
           {marketing.floatingRewards?.length ? (
@@ -3758,9 +3809,14 @@ appliedFilterRow: {
   detailCopy: { marginTop: 14, color: '#717680', lineHeight: 22, fontWeight: '600' },
   restaurantInfoCard: { marginTop: 14, borderRadius: 18, borderWidth: 1, borderColor: '#edf0f2', backgroundColor: '#fff', padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   serviceAvailabilityBanner: { marginHorizontal: 16, marginTop: 12, marginBottom: 8, borderRadius: 14, borderWidth: 1, padding: 12 },
-  serviceAvailable: { backgroundColor: '#eaf8f0', borderColor: '#b7e5c7' },
   serviceUnavailable: { backgroundColor: '#fff7e6', borderColor: '#f1dda5' },
   serviceAvailabilityText: { color: '#51420d', fontSize: 12, fontWeight: '700', lineHeight: 18 },
+  serviceToastHost: { position: 'absolute', top: 10, left: 12, right: 12, zIndex: 1000, elevation: 1000 },
+  serviceToast: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, borderWidth: 1, borderColor: '#b7e5c7', backgroundColor: '#eaf8f0', paddingLeft: 14, paddingRight: 8, paddingVertical: 10, shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 8 },
+  serviceToastCopy: { flex: 1, gap: 2 },
+  serviceToastTitle: { color: '#11633B', fontSize: 14, fontWeight: '800' },
+  serviceToastText: { color: '#285941', fontSize: 12, lineHeight: 17, fontWeight: '600' },
+  serviceToastClose: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   restaurantProfileCard: { marginTop: 18 },
   restaurantLogo: { width: 44, height: 44, borderRadius: 22 },
   restaurantInfoText: { flex: 1 },

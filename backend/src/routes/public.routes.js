@@ -8,7 +8,9 @@ import {
   createDeliveryAgent,
   createMealReview,
   createReservation,
+  getPublicCustomer,
   getPublicOnlineOrder,
+  loginPublicCustomer,
   listDeliveryAgents,
   listDriverDeliveryRequests,
   listMealReviews,
@@ -21,9 +23,9 @@ import {
   listReservations,
   publicMenu,
   recordPublicMealView,
+  registerPublicCustomer,
   updateDriverLocation,
   updatePublicCustomer,
-  upsertPublicCustomer,
   updateOnlineOrderStatus,
   updateOnlineOrderTracking,
   updateReservationStatus,
@@ -48,7 +50,18 @@ router.post(
   ],
   createMealReview
 );
-router.post('/public/customers/session', [body('name').notEmpty(), body('phone').custom(isCameroonPhone).withMessage(PHONE_MESSAGE), body('region').optional().isString(), body('city').optional().isString(), validate], upsertPublicCustomer);
+router.post('/public/customers/register', [
+  body('name').trim().isLength({ min: 2 }),
+  body('email').trim().isEmail(),
+  body('phone').custom(isCameroonPhone).withMessage(PHONE_MESSAGE),
+  body('address').optional({ checkFalsy: true }).isString(),
+  body('region').notEmpty(),
+  body('city').notEmpty(),
+  body('referralCode').optional().isString(),
+  validate
+], registerPublicCustomer);
+router.post('/public/customers/session', [body('name').trim().isLength({ min: 2 }), body('phone').custom(isCameroonPhone).withMessage(PHONE_MESSAGE), validate], loginPublicCustomer);
+router.get('/public/customers/:id', customerSession, getPublicCustomer);
 router.put('/public/customers/:id', customerSession, [body('phone').optional().custom(isCameroonPhone).withMessage(PHONE_MESSAGE), body('region').optional().isString(), body('city').optional().isString(), validate], updatePublicCustomer);
 router.get('/public/customers/:id/orders', customerSession, listPublicCustomerOrders);
 router.get('/public/customers/:id/notifications', customerSession, listPublicCustomerNotifications);

@@ -98,7 +98,9 @@ export const api = {
   promotions: () => request('/public/promotions'),
   marketing: () => request('/public/marketing'),
   claimReward: (id, data) => request(`/public/marketing/${id}/claim`, { method: 'POST', body: JSON.stringify(data) }),
+  registerCustomer: (data) => request('/public/customers/register', { method: 'POST', body: JSON.stringify(data) }),
   customerSession: (data) => request('/public/customers/session', { method: 'POST', body: JSON.stringify(data) }),
+  customer: (id) => request(`/public/customers/${id}`),
   updateCustomer: (id, data) => request(`/public/customers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   customerOrders: (id, cursor) => request(`/public/customers/${id}/orders${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
   customerNotifications: async (id, cursor) => {

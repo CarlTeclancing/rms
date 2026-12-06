@@ -11,6 +11,7 @@
 .buyer-welcome-body { padding: 0 24px; }
 .buyer-auth h1 { margin: 16px 0 0; font-size: 25px; line-height: 36px; font-weight: 600; text-align: center; letter-spacing: -.5px; }
 .buyer-auth h1:focus { outline: none; }
+.buyer-auth-intro { margin: 8px 0 0; color: #666; font-size: 14px; line-height: 21px; text-align: center; }
 .buyer-actions { display: grid; gap: 17px; margin-top: 26px; }
 .buyer-button { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 45px; padding: 11px 40px; border: 1px solid var(--auth-brand); border-radius: 12px; background: #fff; color: var(--auth-brand); font-size: 14px; line-height: 20px; cursor: pointer; }
 .buyer-button svg { position: absolute; left: 15px; }
@@ -20,7 +21,7 @@
 .buyer-button.primary:disabled { opacity: .5; }
 .buyer-auth button:focus-visible, .buyer-auth input:focus-visible, .buyer-auth select:focus-visible { outline: 3px solid var(--auth-purple); outline-offset: 3px; }
 .buyer-unavailable { margin: 6px 0 0; font-size: 11px; text-align: center; color: #777; }
-.buyer-text-button { display: block; min-height: 44px; margin: 0 auto; font-size: 14px; text-decoration: underline; color: #333; }
+.buyer-text-button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; margin: 0 auto; font-size: 14px; text-decoration: underline; color: #333; }
 .buyer-terms { margin: 0; color: #333; font-size: 10px; line-height: 15px; }
 .buyer-terms button { color: var(--auth-purple); text-decoration: underline; }
 .buyer-details { padding: 24px; }
@@ -29,6 +30,14 @@
 .buyer-details h1 { font-size: 26px; margin-bottom: 16px; }
 .buyer-details p { font-size: 14px; line-height: 21px; color: #666; margin: 0; }
 .buyer-details form { display: grid; gap: 16px; }
+.buyer-stepper { display: grid; gap: 9px; }
+.buyer-stepper-labels { display: flex; justify-content: space-between; gap: 12px; color: #8a8a8a; font-size: 12px; }
+.buyer-stepper-labels .active { color: var(--auth-brand); font-weight: 700; }
+.buyer-stepper-labels .complete { color: #318365; font-weight: 600; }
+.buyer-stepper-track { height: 5px; overflow: hidden; border-radius: 999px; background: #ececec; }
+.buyer-stepper-track span { display: block; height: 100%; border-radius: inherit; background: var(--auth-brand); transition: width .2s ease; }
+.buyer-auth-switch { text-align: center; }
+.buyer-auth-switch button { color: var(--auth-brand); font-weight: 600; text-decoration: underline; }
 .buyer-field { display: grid; gap: 8px; font-size: 14px; font-weight: 500; color: #222; margin: 16px 0; }
 .buyer-details form .buyer-field { margin: 0; }
 .buyer-field input, .buyer-field select { width: 100%; min-height: 50px; border: 1px solid #ddd; border-radius: 12px; padding: 12px 14px; font-size: 16px; background: #fff; color: #111; }

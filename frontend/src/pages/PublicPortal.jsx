@@ -1470,32 +1470,40 @@ export default function PublicPortal() {
   };
 
   const refreshCustomerSession = async (currentCustomer = customer) => {
-    if (!currentCustomer?.name || !currentCustomer?.phone) return null;
-    const response = await endpoints.publicCustomerSession({
-      name: currentCustomer.name,
-      phone: currentCustomer.phone,
-      email: currentCustomer.email || '',
-      address: currentCustomer.address || '',
-      region: currentCustomer.region || '',
-      city: currentCustomer.city || '',
-      referralCode: currentCustomer.referralCode || ''
-    });
+    if (!currentCustomer?.id) return null;
+    const response = await endpoints.publicCustomer(currentCustomer.id);
     saveCustomerSession(response.data);
     return response.data;
   };
 
-  const submitCustomerSession = async (event) => {
+  const submitCustomerLogin = async (event) => {
+    event.preventDefault();
+    if (!isCameroonPhone(customerForm.phone)) return toast.error(PHONE_MESSAGE);
+    setCustomerSaving(true);
+    try {
+      const response = await endpoints.publicCustomerSession({ name: customerForm.name, phone: customerForm.phone });
+      saveCustomerSession(response.data);
+      await loadCustomerOrders(response.data.id);
+      toast.success('Welcome back');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not log in');
+    } finally {
+      setCustomerSaving(false);
+    }
+  };
+
+  const submitCustomerRegistration = async (event) => {
     event.preventDefault();
     if (!isCameroonPhone(customerForm.phone)) return toast.error(PHONE_MESSAGE);
     if (!customerForm.region || !customerForm.city) return toast.error('Select your region and city to create your account.');
     setCustomerSaving(true);
     try {
-      const response = await endpoints.publicCustomerSession(customerForm);
+      const response = await endpoints.registerPublicCustomer(customerForm);
       saveCustomerSession(response.data);
       await loadCustomerOrders(response.data.id);
-      toast.success('Account ready');
+      toast.success('Account created');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not create customer session');
+      toast.error(err.response?.data?.message || 'Could not create your account');
     } finally {
       setCustomerSaving(false);
     }
@@ -1648,6 +1656,45 @@ export default function PublicPortal() {
       .then((freshCustomer) => loadCustomerOrders(freshCustomer?.id || customer.id))
       .catch(() => loadCustomerOrders(customer.id));
   }, [customer?.id]);
+
+  useEffect(() => {
+    if (!customer?.id || activeTab !== 'profile' || profileTab !== 'referral') return undefined;
+    let refreshFailed = false;
+    const refreshReferralCount = async () => {
+      if (document.visibilityState === 'hidden') return;
+      try {
+        await refreshCustomerSession(customer);
+        refreshFailed = false;
+      } catch (error) {
+        if (!refreshFailed) toast.error(error.response?.data?.message || 'Could not refresh your referral count');
+        refreshFailed = true;
+      }
+    };
+    refreshReferralCount();
+    const interval = window.setInterval(refreshReferralCount, 30000);
+    window.addEventListener('focus', refreshReferralCount);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshReferralCount);
+    };
+  }, [activeTab, customer?.id, profileTab]);
+
+  useEffect(() => {
+    if (!customer?.id || !isYaoundeLocation(customer.region, customer.city)) return undefined;
+    const toastId = toast.custom((notification) => (
+      <div className={`pointer-events-auto flex w-[min(92vw,460px)] items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900 shadow-xl transition-all ${notification.visible ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'}`} role="status">
+        <MapPin size={19} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-black">Serving Yaoundé</p>
+          <p className="mt-0.5 text-xs font-semibold leading-5">We check your location once when you place an order.</p>
+        </div>
+        <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-emerald-900 hover:bg-emerald-100" onClick={() => toast.dismiss(notification.id)} aria-label="Close location notice">
+          <X size={17} />
+        </button>
+      </div>
+    ), { duration: 3000, position: 'top-center' });
+    return () => toast.dismiss(toastId);
+  }, [customer?.id, customer?.region, customer?.city]);
 
   useEffect(() => {
     if (customer?.id) loadCustomerNotifications(customer.id);
@@ -2102,7 +2149,7 @@ export default function PublicPortal() {
   const installShellStyle = { '--brand': tokens.colors.primary };
 
   if (loading && !data) return <div style={installShellStyle} className="buyer-platform min-h-screen">{customer ? <BuyerSkeleton /> : <BuyerSplash />}{installOverlays}</div>;
-  if (!customer) return <div style={installShellStyle} className="buyer-platform min-h-screen"><BuyerAuth form={customerForm} saving={customerSaving} onChange={setCustomerForm} onSubmit={submitCustomerSession} items={items} />{installOverlays}</div>;
+  if (!customer) return <div style={installShellStyle} className="buyer-platform min-h-screen"><BuyerAuth form={customerForm} saving={customerSaving} onChange={setCustomerForm} onRegister={submitCustomerRegistration} onLogin={submitCustomerLogin} items={items} />{installOverlays}</div>;
   if (error || !data) return <div style={installShellStyle} className="buyer-platform min-h-screen"><EmptyState title="Menu unavailable" message="The ordering portal could not load the menu." onRetry={refetch} />{installOverlays}</div>;
 
   const renderMeals = (list) => (
@@ -2206,13 +2253,11 @@ export default function PublicPortal() {
           </aside> : null}
 
           <main className="min-w-0">
-            <div className={clsx('mb-4 rounded-2xl border px-4 py-3 text-sm font-bold', isYaoundeLocation(customer?.region, customer?.city) ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900')} role="status">
-              {isYaoundeLocation(customer?.region, customer?.city)
-                ? 'ChopASAP is currently serving Yaoundé. We check your location once when you place an order.'
-                : customer?.city
-                  ? `Online ordering is not available in ${customer.city} yet. Orders from this location will not be processed.`
-                  : 'Add your region and city in Account details to check whether online ordering is available.'}
-            </div>
+            {!isYaoundeLocation(customer?.region, customer?.city) ? <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900" role="status">
+              {customer?.city
+                ? `Online ordering is not available in ${customer.city} yet. Orders from this location will not be processed.`
+                : 'Add your region and city in Account details to check whether online ordering is available.'}
+            </div> : null}
             {!isFocusedPage && activeTab === 'home' ? <MealGreetingSlider /> : null}
             {!isFocusedPage && ['home', 'meals', 'favorites'].includes(activeTab) ? <div className="buyer-search-sticky">
               <div className="buyer-search">

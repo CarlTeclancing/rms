@@ -17,11 +17,11 @@ test('Cameroon numbers require nine ASCII digits starting with 6', () => {
 });
 
 test('API routes reject invalid account, profile, reservation and review phones', async () => {
-  for (const [path, field] of [['/public/customers/session', 'phone'], ['/public/customers/:id', 'phone'], ['/public/reservations', 'customerPhone'], ['/public/menu/:menuItemId/reviews', 'customerPhone']]) {
+  for (const [path, field] of [['/public/customers/register', 'phone'], ['/public/customers/session', 'phone'], ['/public/customers/:id', 'phone'], ['/public/reservations', 'customerPhone'], ['/public/menu/:menuItemId/reviews', 'customerPhone']]) {
     const route = router.stack.find(layer => layer.route?.path === path && !layer.route.methods.get).route;
     const validators = route.stack.map(layer => layer.handle).filter(handler => handler.run);
     for (const phone of ['123456', '771286999', '671286999']) {
-      const req = { body: { [field]: phone } };
+      const req = { body: { [field]: phone, name: 'Test buyer', email: 'buyer@example.com', region: 'Centre', city: 'Yaoundé' } };
       for (const validator of validators) await validator.run(req);
       const phoneErrors = validationResult(req).array().filter(error => error.path === field);
       assert.equal(phoneErrors.length === 0, phone === '671286999', path);

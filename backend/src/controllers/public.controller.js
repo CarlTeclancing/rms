@@ -28,6 +28,7 @@ const menuInclude = {
 };
 const orderTransactionOptions = { maxWait: 10000, timeout: 20000 };
 const cleanPhone = (phone = '') => String(phone).replace(/\s+/g, '').trim();
+const normalizeCustomerName = (name = '') => String(name).trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 const cleanReferralCode = (code = '') => String(code).replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 24);
 const cleanAgentCode = (code = '') => String(code).replace(/[^a-z0-9-]/gi, '').toUpperCase().slice(0, 24);
 const deliveryStatusCopy = {
@@ -406,57 +407,82 @@ export const createOnlineOrder = asyncHandler(async (req, res) => {
   res.status(201).json(responseOrder);
 });
 
-export const upsertPublicCustomer = asyncHandler(async (req, res) => {
+export const registerPublicCustomer = asyncHandler(async (req, res) => {
   const phone = cleanPhone(req.body.phone);
-  if (!phone) throw new ApiError(422, 'Phone number is required');
-  const locationProvided = Boolean(req.body.region || req.body.city);
-  const location = locationProvided ? canonicalCameroonLocation(req.body.region, req.body.city) : null;
-  if (locationProvided && !location) throw new ApiError(422, 'Choose a valid Cameroon region and city.');
+  const name = String(req.body.name || '').trim().replace(/\s+/g, ' ');
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const location = canonicalCameroonLocation(req.body.region, req.body.city);
+  if (!location) throw new ApiError(422, 'Choose a valid Cameroon region and city.');
   const referralCode = cleanReferralCode(req.body.referralCode || req.body.ref);
 
-  const customer = await prisma.$transaction(async (tx) => {
-    const existing = await tx.customer.findUnique({ where: { phone } });
-    if (existing) {
-      return tx.customer.update({
-        where: { id: existing.id },
+  let customer;
+  try {
+    customer = await prisma.$transaction(async (tx) => {
+      const existing = await tx.customer.findUnique({ where: { phone } });
+      if (existing) throw new ApiError(409, 'An account with this phone number already exists. Log in instead.');
+
+      const referrer = referralCode
+        ? await tx.customer.findUnique({ where: { referralCode } })
+        : null;
+      const ownReferralCode = await createReferralCode(tx, name, phone);
+      const created = await tx.customer.create({
         data: {
-          name: req.body.name,
-          email: req.body.email || undefined,
-          address: req.body.address || undefined,
-          ...(location ? { region: location.region, city: location.city } : {})
+          name,
+          phone,
+          email,
+          address: req.body.address?.trim() || null,
+          region: location.region,
+          city: location.city,
+          referralCode: ownReferralCode,
+          referredById: referrer && referrer.phone !== phone ? referrer.id : null,
+          points: referrer && referrer.phone !== phone ? 10 : 0
         },
         include: { _count: { select: { referrals: true } } }
       });
-    }
 
-    const referrer = referralCode
-      ? await tx.customer.findUnique({ where: { referralCode } })
-      : null;
-    const ownReferralCode = await createReferralCode(tx, req.body.name, phone);
-    const created = await tx.customer.create({
-      data: {
-        name: req.body.name,
-        phone,
-        email: req.body.email || null,
-        address: req.body.address || null,
-        region: location?.region || null,
-        city: location?.city || null,
-        referralCode: ownReferralCode,
-        referredById: referrer && referrer.phone !== phone ? referrer.id : null,
-        points: referrer && referrer.phone !== phone ? 10 : 0
-      },
-      include: { _count: { select: { referrals: true } } }
+      if (referrer && referrer.phone !== phone) {
+        await tx.customer.update({
+          where: { id: referrer.id },
+          data: { points: { increment: 10 } }
+        });
+      }
+
+      return created;
     });
-
-    if (referrer && referrer.phone !== phone) {
-      await tx.customer.update({
-        where: { id: referrer.id },
-        data: { points: { increment: 10 } }
-      });
+  } catch (error) {
+    if (error.code === 'P2002' && String(error.meta?.target || '').toLowerCase().includes('phone')) {
+      throw new ApiError(409, 'An account with this phone number already exists. Log in instead.');
     }
-
-    return created;
+    throw error;
+  }
+  const orderCount = await prisma.onlineOrder.count({
+    where: { OR: [{ customerId: customer.id }, { customerPhone: customer.phone }] }
   });
+  res.json(await serializeCustomer(customer, orderCount));
+});
+
+export const loginPublicCustomer = asyncHandler(async (req, res) => {
+  const phone = cleanPhone(req.body.phone);
+  const customer = await prisma.customer.findUnique({
+    where: { phone },
+    include: { _count: { select: { referrals: true } } }
+  });
+  if (!customer || normalizeCustomerName(customer.name) !== normalizeCustomerName(req.body.name)) {
+    throw new ApiError(401, 'Name or phone number does not match an account. Create an account if you are new.');
+  }
+
+  const orderCount = await prisma.onlineOrder.count({
+    where: { OR: [{ customerId: customer.id }, { customerPhone: customer.phone }] }
+  });
+  res.json(await serializeCustomer(customer, orderCount));
+});
+
+export const getPublicCustomer = asyncHandler(async (req, res) => {
+  const customer = await prisma.customer.findUnique({
+    where: { id: req.params.id },
+    include: { _count: { select: { referrals: true } } }
+  });
+  if (!customer) throw new ApiError(404, 'Customer account not found');
   const orderCount = await prisma.onlineOrder.count({
     where: { OR: [{ customerId: customer.id }, { customerPhone: customer.phone }] }
   });

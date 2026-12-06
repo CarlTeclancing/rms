@@ -11,6 +11,7 @@ import GuestMeals from './GuestMeals';
 import terms from '../../shared/customerTerms.json';
 import privacy from '../../shared/customerPrivacy.json';
 import { cameroonLocations, cameroonRegions } from '../../shared/cameroonLocations';
+import { isCameroonPhone, PHONE_MESSAGE } from '../../shared/phone';
 
 const brandColor = tokens.colors.primary;
 
@@ -60,8 +61,9 @@ export function AuthSplash() {
   </SafeAreaView>;
 }
 
-export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverMode, items = [] }) {
+export default function AuthScreens({ form, setForm, saving, onRegister, onLogin, onDriverMode, items = [] }) {
   const [screen, setScreen] = useState('welcome');
+  const [registrationStep, setRegistrationStep] = useState(1);
   const [query, setQuery] = useState('');
   const [legalReturn, setLegalReturn] = useState('welcome');
   const [activeMealIndex, setActiveMealIndex] = useState(0);
@@ -96,14 +98,22 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
   );
   const scrollRef = useRef(null);
   const scrollToTop = () => requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
-  useEffect(() => { scrollToTop(); }, [screen]);
+  useEffect(() => { scrollToTop(); }, [screen, registrationStep]);
   const openLegal = legalScreen => { setLegalReturn(screen); setScreen(legalScreen); };
   const legalDocument = screen === 'terms' ? terms : privacy;
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
-  const valid = form.name.trim().length >= 2 && form.phone.replace(/\D/g, '').length >= 6 && Boolean(form.region && form.city) && (screen !== 'email' || emailValid);
-  const field = (key, label, keyboardType = 'default') => <View style={s.field} key={key}>
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((form.email || '').trim());
+  const validLogin = form.name.trim().length >= 2 && isCameroonPhone(form.phone);
+  const validBasics = form.name.trim().length >= 2 && emailValid && isCameroonPhone(form.phone);
+  const validLocation = Boolean(form.region && form.city);
+  const back = () => {
+    if (['terms', 'privacy'].includes(screen)) return setScreen(legalReturn);
+    if (screen === 'register' && registrationStep === 2) return setRegistrationStep(1);
+    setScreen('welcome');
+  };
+  const field = (key, label, keyboardType = 'default', required = true) => <View style={s.field} key={key}>
     <Text style={s.label}>{label}</Text>
-    <TextInput accessibilityLabel={label} style={s.input} value={form[key]} onChangeText={value => setForm(current => ({ ...current, [key]: value }))} keyboardType={keyboardType} autoCapitalize={key === 'email' ? 'none' : 'words'} autoCorrect={key !== 'email'} editable={!saving} />
+    <TextInput accessibilityLabel={label} style={s.input} value={form[key] || ''} onChangeText={value => setForm(current => ({ ...current, [key]: value }))} keyboardType={keyboardType} autoCapitalize={key === 'email' ? 'none' : 'words'} autoCorrect={key !== 'email'} maxLength={key === 'phone' ? 9 : undefined} placeholder={key === 'phone' ? '671286999' : undefined} editable={!saving} />
+    {key === 'phone' ? <Text style={s.fieldHint}>{PHONE_MESSAGE}</Text> : null}
   </View>;
   const button = (label, icon, action, primary = false, disabled = false) => <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={action} style={({ pressed }) => [s.button, primary && s.primary, pressed && { opacity: 0.75 }]}>
     <Ionicons name={icon} size={19} color={primary ? '#fff' : brandColor} style={s.buttonIcon} /><Text style={[s.buttonText, primary && { color: '#fff' }]}>{label}</Text>
@@ -113,19 +123,18 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
       {screen === 'welcome' ? <>
         <AuthMealBackdrop items={items} />
         <View style={s.body}>
-          <Text style={s.title}>Sign up or log in{'\n'}No password required</Text>
+          <Text style={s.title}>Welcome to ChopASAP</Text>
+          <Text style={s.welcomeCopy}>Create an account to order, or log in to continue where you left off.</Text>
           <View style={s.actions}>
-            {button('Continue with email', 'mail-outline', () => setScreen('email'), true)}
-            {button('Continue with number', 'call-outline', () => setScreen('phone'))}
-            {button('Continue with Google', 'mail-open-outline', undefined, false, true)}
+            {button('Create an account', 'person-add-outline', () => { setRegistrationStep(1); setScreen('register'); }, true)}
+            {button('Log in', 'log-in-outline', () => setScreen('login'))}
           </View>
-          <Text style={s.unavailable}>Google sign-in coming soon</Text>
           <Pressable accessibilityRole="button" onPress={() => setScreen('nearby')} style={s.nearby}><Text style={s.link}>Search Nearby</Text></Pressable>
           <Text style={s.terms}>By using ChopASAP, you agree to our <Text accessibilityRole="link" style={s.termsLink} onPress={() => openLegal('terms')}>terms and conditions</Text>. Read our <Text accessibilityRole="link" style={s.termsLink} onPress={() => openLegal('privacy')}>privacy policy</Text>.</Text>
         </View>
       </> : <View style={s.form}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={saving} onPress={() => setScreen(['terms', 'privacy'].includes(screen) ? legalReturn : 'welcome')} style={s.back}><Ionicons name="chevron-back" size={24} color={brandColor} /></Pressable>
-{['email', 'phone'].includes(screen) ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={saving} onPress={back} style={s.back}><Ionicons name="chevron-back" size={24} color={brandColor} /></Pressable>
+{['register', 'login'].includes(screen) ? (
   mealCarousel
 ) : (
   <Image
@@ -134,23 +143,39 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
     resizeMode="contain"
   />
 )}        
-      <Text style={s.formTitle}>{screen === 'nearby' ? 'Search Nearby' : screen === 'terms' ? 'Terms and conditions' : screen === 'privacy' ? 'Privacy policy' : 'Sign up or log in'}</Text>
-        {screen === 'nearby' ? <GuestMeals items={items} query={query} onQuery={setQuery} onLogin={() => setScreen('phone')} onNavigate={scrollToTop} /> : ['terms', 'privacy'].includes(screen) ? <View style={{ gap: 20 }}>
+      <Text style={s.formTitle}>{screen === 'nearby' ? 'Search Nearby' : screen === 'terms' ? 'Terms and conditions' : screen === 'privacy' ? 'Privacy policy' : screen === 'register' ? 'Create your account' : 'Log in'}</Text>
+        {screen === 'nearby' ? <GuestMeals items={items} query={query} onQuery={setQuery} onLogin={() => setScreen('login')} onNavigate={scrollToTop} /> : ['terms', 'privacy'].includes(screen) ? <View style={{ gap: 20 }}>
           <Text style={s.copy}>Last updated: {legalDocument.updated}</Text><Text style={s.copy}>{legalDocument.introduction}</Text>
           {legalDocument.sections.map(section => <View key={section.title} style={{ gap: 8 }}><Text accessibilityRole="header" style={s.termsHeading}>{section.title}</Text><Text style={s.copy}>{section.body}</Text></View>)}
-        </View> : <>
-          <Text style={s.copy}>No password required. Enter your details to continue.</Text>
+        </View> : screen === 'register' ? <>
+          <View style={s.stepper}>
+            <View style={s.stepperLabels}><Text style={[s.stepperLabel, registrationStep === 1 && s.stepperActive, registrationStep === 2 && s.stepperComplete]}>1. Basic information</Text><Text style={[s.stepperLabel, registrationStep === 2 && s.stepperActive]}>2. Location</Text></View>
+            <View style={s.stepperTrack}><View style={[s.stepperProgress, { width: registrationStep === 1 ? '50%' : '100%' }]} /></View>
+          </View>
+          <Text style={s.copy}>{registrationStep === 1 ? 'Start with your contact details.' : 'Tell us where you are so we can check service availability.'}</Text>
           <Text style={s.terms}>By continuing, you agree to our <Text accessibilityRole="link" style={s.termsLink} onPress={() => openLegal('terms')}>terms and conditions</Text> and acknowledge our <Text accessibilityRole="link" style={s.termsLink} onPress={() => openLegal('privacy')}>privacy policy</Text>.</Text>
-          {screen === 'email' && field('email', 'Email', 'email-address')}
-          {field('name', 'Name')}
+          {registrationStep === 1 ? <>
+            {field('name', 'Full name')}
+            {field('email', 'Email address', 'email-address')}
+            <Text style={s.copy}>We’ll use this for important order updates.</Text>
+            {field('phone', 'Phone number', 'phone-pad')}
+            {button('Next: location', 'arrow-forward', () => { if (validBasics) setRegistrationStep(2); }, true, !validBasics || saving)}
+          </> : <>
+            <CameroonLocationPicker region={form.region} city={form.city} onChange={(location) => setForm(current => ({ ...current, ...location }))} disabled={saving} />
+            {field('address', 'Street address (optional)', 'default', false)}
+            <Text style={s.copy}>ChopASAP currently processes orders in Yaoundé only. Orders from other cities are not processed yet.</Text>
+            {form.referralCode ? <Text style={s.copy}>Referral bonus active</Text> : null}
+            {button(saving ? 'Creating account…' : 'Create account', 'checkmark', onRegister, true, !validLocation || saving)}
+          </>}
+          <Text style={s.switchText}>Already have an account? <Text accessibilityRole="link" style={s.switchLink} onPress={() => setScreen('login')}>Log in</Text></Text>
+        </> : <>
+          <Text style={s.copy}>Use the name and phone number on your account. No password required.</Text>
+          {field('name', 'Full name')}
           {field('phone', 'Phone number', 'phone-pad')}
-          {screen === 'email' && <Text style={s.copy}>Your phone number identifies your account and helps with delivery.</Text>}
-          {field('address', 'Address (optional)')}
-          <CameroonLocationPicker region={form.region} city={form.city} onChange={(location) => setForm(current => ({ ...current, ...location }))} disabled={saving} />
-          <Text style={s.copy}>ChopASAP currently processes orders in Yaoundé only. Orders from other cities are not processed yet.</Text>
-          <Pressable accessibilityRole="button" disabled={!valid || saving} onPress={onSubmit} style={[s.button, s.primary, (!valid || saving) && { opacity: 0.5 }]}>{saving ? <ActivityIndicator color="#fff" /> : <Text style={[s.buttonText, { color: '#fff' }]}>Continue</Text>}</Pressable>
-          <Pressable accessibilityRole="button" onPress={onDriverMode} disabled={saving} style={s.nearby}><Text style={s.link}>Driver mode</Text></Pressable>
+          {button(saving ? 'Logging in…' : 'Log in', 'log-in-outline', onLogin, true, !validLogin || saving)}
+          <Text style={s.switchText}>New to ChopASAP? <Text accessibilityRole="link" style={s.switchLink} onPress={() => { setRegistrationStep(1); setScreen('register'); }}>Create an account</Text></Text>
         </>}
+        {!['terms', 'privacy', 'nearby'].includes(screen) ? <Pressable accessibilityRole="button" onPress={onDriverMode} disabled={saving} style={s.nearby}><Text style={s.link}>Driver mode</Text></Pressable> : null}
       </View>}
     </ScrollView>
   </KeyboardAvoidingView>;
@@ -159,7 +184,7 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#fff' }, scroll: { flexGrow: 1, width: '100%', maxWidth: 500, alignSelf: 'center', paddingBottom: 16 },
   hero: { width: 150, height: 150, alignSelf: 'center', marginTop: 32, marginBottom: 8 },
-  body: { paddingHorizontal: 24 }, title: { color: '#050505', fontSize: 22, lineHeight: 32, fontWeight: '600', textAlign: 'center', marginTop: 16 },
+  body: { paddingHorizontal: 24 }, title: { color: '#050505', fontSize: 22, lineHeight: 32, fontWeight: '600', textAlign: 'center', marginTop: 16 }, welcomeCopy: { color: '#666', fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 8 },
   actions: { gap: 17, marginTop: 26 }, button: { minHeight: 45, borderRadius: 12, borderWidth: 1, borderColor: brandColor, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 42, paddingVertical: 12 }, primary: { backgroundColor: brandColor, minHeight: 48 },
   buttonIcon: { position: 'absolute', left: 15 }, buttonText: { color: brandColor, fontSize: 14, textAlign: 'center' }, unavailable: { fontSize: 11, color: '#777', textAlign: 'center', marginTop: 6 },
   nearby: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, link: { color: '#333', fontSize: 14, textDecorationLine: 'underline' },
@@ -181,8 +206,10 @@ carouselOverlay: {
   backgroundColor: 'rgba(0, 0, 0, 0.08)',
 },
   terms: { fontSize: 12, lineHeight: 18, color: '#333', textAlign: 'center' }, termsLink: { color: tokens.colors.primaryDark, textDecorationLine: 'underline' },
+  stepper: { gap: 9 }, stepperLabels: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 }, stepperLabel: { color: '#8a8a8a', fontSize: 12 }, stepperActive: { color: brandColor, fontWeight: '700' }, stepperComplete: { color: '#318365', fontWeight: '600' }, stepperTrack: { height: 5, borderRadius: 999, overflow: 'hidden', backgroundColor: '#ececec' }, stepperProgress: { height: '100%', borderRadius: 999, backgroundColor: brandColor },
+  switchText: { color: '#555', textAlign: 'center', fontSize: 13 }, switchLink: { color: brandColor, fontWeight: '600', textDecorationLine: 'underline' },
   form: { padding: 24, gap: 16 }, back: { width: 44, height: 44, justifyContent: 'center' }, formBrand: { width: 130, height: 130, alignSelf: 'center' }, formTitle: { fontSize: 26, fontWeight: '600', textAlign: 'center', color: '#111' },
-  copy: { fontSize: 14, lineHeight: 21, color: '#666' }, field: { gap: 8 }, label: { fontSize: 14, color: '#222', fontWeight: '500' }, input: { minHeight: 50, borderWidth: 1, borderColor: '#ddd', borderRadius: 12, paddingHorizontal: 14, color: '#111', fontSize: 16, backgroundColor: '#fff' }, meal: { gap: 8, paddingVertical: 16, borderBottomWidth: 1, borderColor: '#eee' },
+  copy: { fontSize: 14, lineHeight: 21, color: '#666' }, field: { gap: 8 }, label: { fontSize: 14, color: '#222', fontWeight: '500' }, input: { minHeight: 50, borderWidth: 1, borderColor: '#ddd', borderRadius: 12, paddingHorizontal: 14, color: '#111', fontSize: 16, backgroundColor: '#fff' }, fieldHint: { fontSize: 11, lineHeight: 16, color: '#777' }, meal: { gap: 8, paddingVertical: 16, borderBottomWidth: 1, borderColor: '#eee' },
   locationPicker: { gap: 14 }, locationSelect: { minHeight: 50, borderWidth: 1, borderColor: '#ddd', borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff' }, locationSelectText: { color: '#111', fontSize: 16 }, locationOptions: { maxHeight: 190, borderWidth: 1, borderColor: '#eee', borderRadius: 12, backgroundColor: '#fff' }, locationOption: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' }, locationOptionText: { color: '#171B25', fontSize: 14 },
   splash: { flex: 1, backgroundColor: '#fff' }, splashArt: { position: 'absolute', top: '24%', alignSelf: 'center', width: 185, height: 218, justifyContent: 'flex-end', alignItems: 'center' }, brand: { width: 185, height: 185 }, cart: { width: 150, height: 101, marginBottom: 32 }, credit: { position: 'absolute', bottom: '9%', alignSelf: 'center', alignItems: 'center', gap: 8 }, by: { fontSize: 10, color: '#111' }, creator: { color: '#0878ff', fontSize: 20, fontWeight: '800' }
 });

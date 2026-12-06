@@ -169,6 +169,83 @@ test('customer sessions cannot access a different account or use forged tokens',
   assert.equal(error.statusCode, 403);
 });
 
+test('customer login requires an existing matching name and phone', async () => {
+  const { prisma } = await import('../src/config/prisma.js');
+  const { loginPublicCustomer } = await import('../src/controllers/public.controller.js');
+  const customer = { id: 'customer-login', name: 'Chantal Buyer', phone: '600000003', points: 0 };
+  const originals = {
+    findCustomer: prisma.customer.findUnique,
+    countOrders: prisma.onlineOrder.count,
+    loyaltyMonth: prisma.customerLoyaltyMonth.findUnique
+  };
+  prisma.customer.findUnique = async ({ where }) => where.phone === customer.phone ? customer : null;
+  prisma.onlineOrder.count = async () => 0;
+  prisma.customerLoyaltyMonth.findUnique = async () => null;
+  const invoke = name => new Promise((resolve, reject) => loginPublicCustomer(
+    { body: { name, phone: customer.phone } },
+    { json: resolve },
+    reject
+  ));
+  try {
+    const response = await invoke('  CHANTAL   BUYER ');
+    assert.equal(response.id, customer.id);
+    assert.ok(response.sessionToken);
+    await assert.rejects(invoke('Someone Else'), { statusCode: 401 });
+    await assert.rejects(new Promise((resolve, reject) => loginPublicCustomer(
+      { body: { name: customer.name, phone: '600000004' } },
+      { json: resolve },
+      reject
+    )), { statusCode: 401 });
+  } finally {
+    prisma.customer.findUnique = originals.findCustomer;
+    prisma.onlineOrder.count = originals.countOrders;
+    prisma.customerLoyaltyMonth.findUnique = originals.loyaltyMonth;
+  }
+});
+
+test('customer registration creates a new account and does not overwrite existing accounts', async () => {
+  const { prisma } = await import('../src/config/prisma.js');
+  const { registerPublicCustomer } = await import('../src/controllers/public.controller.js');
+  const originals = {
+    transaction: prisma.$transaction,
+    countOrders: prisma.onlineOrder.count,
+    loyaltyMonth: prisma.customerLoyaltyMonth.findUnique
+  };
+  let existing = null;
+  let created;
+  const tx = {
+    customer: {
+      findUnique: async ({ where }) => where.phone ? existing : null,
+      create: async ({ data }) => {
+        created = { id: 'customer-register', ...data, points: data.points, _count: { referrals: 0 } };
+        return created;
+      }
+    }
+  };
+  prisma.$transaction = async operation => operation(tx);
+  prisma.onlineOrder.count = async () => 0;
+  prisma.customerLoyaltyMonth.findUnique = async () => null;
+  const request = {
+    body: { name: ' New Customer ', email: 'NEW@EXAMPLE.COM', phone: '600000005', region: 'Centre', city: 'Yaoundé', address: 'Test Street' }
+  };
+  const invoke = () => new Promise((resolve, reject) => registerPublicCustomer(request, { json: resolve }, reject));
+  try {
+    const response = await invoke();
+    assert.equal(response.name, 'New Customer');
+    assert.equal(response.email, 'new@example.com');
+    assert.equal(response.region, 'Centre');
+    assert.equal(response.city, 'Yaoundé');
+    assert.equal(created.address, 'Test Street');
+    existing = response;
+    await assert.rejects(invoke(), { statusCode: 409 });
+    assert.equal(existing.name, 'New Customer');
+  } finally {
+    prisma.$transaction = originals.transaction;
+    prisma.onlineOrder.count = originals.countOrders;
+    prisma.customerLoyaltyMonth.findUnique = originals.loyaltyMonth;
+  }
+});
+
 test('public customer order history returns six-item cursor pages', async () => {
   const { prisma } = await import('../src/config/prisma.js');
   const { listPublicCustomerOrders } = await import('../src/controllers/public.controller.js');
