@@ -10,8 +10,45 @@ import AuthMealBackdrop from './AuthMealBackdrop';
 import GuestMeals from './GuestMeals';
 import terms from '../../shared/customerTerms.json';
 import privacy from '../../shared/customerPrivacy.json';
+import { cameroonLocations, cameroonRegions } from '../../shared/cameroonLocations';
 
 const brandColor = tokens.colors.primary;
+
+export function CameroonLocationPicker({ region, city, onChange, disabled = false }) {
+  const [open, setOpen] = useState('');
+  const options = open === 'region' ? cameroonRegions : cameroonLocations[region] || [];
+  return <View style={s.locationPicker}>
+    {['region', 'city'].map((key) => (
+      <View key={key} style={s.field}>
+        <Text style={s.label}>{key === 'region' ? 'Region' : 'City'}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Select ${key}`}
+          style={s.locationSelect}
+          disabled={disabled || (key === 'city' && !region)}
+          onPress={() => setOpen(current => current === key ? '' : key)}
+        >
+          <Text style={s.locationSelectText}>{(key === 'region' ? region : city) || `Select your ${key}`}</Text>
+          <Ionicons name="chevron-down" size={18} color={brandColor} />
+        </Pressable>
+        {open === key ? <ScrollView style={s.locationOptions} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+          {options.map((option) => (
+            <Pressable
+              key={option}
+              style={s.locationOption}
+              onPress={() => {
+                onChange(key === 'region' ? { region: option, city: '' } : { region, city: option });
+                setOpen('');
+              }}
+            >
+              <Text style={s.locationOptionText}>{option}</Text>
+            </Pressable>
+          ))}
+        </ScrollView> : null}
+      </View>
+    ))}
+  </View>;
+}
 
 export function AuthSplash() {
   const [branded, setBranded] = useState(false);
@@ -63,7 +100,7 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
   const openLegal = legalScreen => { setLegalReturn(screen); setScreen(legalScreen); };
   const legalDocument = screen === 'terms' ? terms : privacy;
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
-  const valid = form.name.trim().length >= 2 && form.phone.replace(/\D/g, '').length >= 6 && (screen !== 'email' || emailValid);
+  const valid = form.name.trim().length >= 2 && form.phone.replace(/\D/g, '').length >= 6 && Boolean(form.region && form.city) && (screen !== 'email' || emailValid);
   const field = (key, label, keyboardType = 'default') => <View style={s.field} key={key}>
     <Text style={s.label}>{label}</Text>
     <TextInput accessibilityLabel={label} style={s.input} value={form[key]} onChangeText={value => setForm(current => ({ ...current, [key]: value }))} keyboardType={keyboardType} autoCapitalize={key === 'email' ? 'none' : 'words'} autoCorrect={key !== 'email'} editable={!saving} />
@@ -109,6 +146,8 @@ export default function AuthScreens({ form, setForm, saving, onSubmit, onDriverM
           {field('phone', 'Phone number', 'phone-pad')}
           {screen === 'email' && <Text style={s.copy}>Your phone number identifies your account and helps with delivery.</Text>}
           {field('address', 'Address (optional)')}
+          <CameroonLocationPicker region={form.region} city={form.city} onChange={(location) => setForm(current => ({ ...current, ...location }))} disabled={saving} />
+          <Text style={s.copy}>ChopASAP currently processes orders in Yaoundé only. Orders from other cities are not processed yet.</Text>
           <Pressable accessibilityRole="button" disabled={!valid || saving} onPress={onSubmit} style={[s.button, s.primary, (!valid || saving) && { opacity: 0.5 }]}>{saving ? <ActivityIndicator color="#fff" /> : <Text style={[s.buttonText, { color: '#fff' }]}>Continue</Text>}</Pressable>
           <Pressable accessibilityRole="button" onPress={onDriverMode} disabled={saving} style={s.nearby}><Text style={s.link}>Driver mode</Text></Pressable>
         </>}
@@ -144,5 +183,6 @@ carouselOverlay: {
   terms: { fontSize: 12, lineHeight: 18, color: '#333', textAlign: 'center' }, termsLink: { color: tokens.colors.primaryDark, textDecorationLine: 'underline' },
   form: { padding: 24, gap: 16 }, back: { width: 44, height: 44, justifyContent: 'center' }, formBrand: { width: 130, height: 130, alignSelf: 'center' }, formTitle: { fontSize: 26, fontWeight: '600', textAlign: 'center', color: '#111' },
   copy: { fontSize: 14, lineHeight: 21, color: '#666' }, field: { gap: 8 }, label: { fontSize: 14, color: '#222', fontWeight: '500' }, input: { minHeight: 50, borderWidth: 1, borderColor: '#ddd', borderRadius: 12, paddingHorizontal: 14, color: '#111', fontSize: 16, backgroundColor: '#fff' }, meal: { gap: 8, paddingVertical: 16, borderBottomWidth: 1, borderColor: '#eee' },
+  locationPicker: { gap: 14 }, locationSelect: { minHeight: 50, borderWidth: 1, borderColor: '#ddd', borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff' }, locationSelectText: { color: '#111', fontSize: 16 }, locationOptions: { maxHeight: 190, borderWidth: 1, borderColor: '#eee', borderRadius: 12, backgroundColor: '#fff' }, locationOption: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' }, locationOptionText: { color: '#171B25', fontSize: 14 },
   splash: { flex: 1, backgroundColor: '#fff' }, splashArt: { position: 'absolute', top: '24%', alignSelf: 'center', width: 185, height: 218, justifyContent: 'flex-end', alignItems: 'center' }, brand: { width: 185, height: 185 }, cart: { width: 150, height: 101, marginBottom: 32 }, credit: { position: 'absolute', bottom: '9%', alignSelf: 'center', alignItems: 'center', gap: 8 }, by: { fontSize: 10, color: '#111' }, creator: { color: '#0878ff', fontSize: 20, fontWeight: '800' }
 });

@@ -76,7 +76,9 @@ export const marketingDashboard = asyncHandler(async (_req, res) => {
     recentCampaigns,
     upcomingCampaigns,
     todaysFlashDeals,
-    scheduledNotifications
+    scheduledNotifications,
+    topCustomersByPoints,
+    topCompletedOrderCounts
   ] = await Promise.all([
     prisma.onlineOrder.count({ where: { createdAt: { gte: today } } }),
     prisma.onlineOrder.aggregate({ where: { createdAt: { gte: today } }, _sum: { total: true } }),
@@ -88,8 +90,28 @@ export const marketingDashboard = asyncHandler(async (_req, res) => {
     prisma.marketingItem.findMany({ where: { type: 'CAMPAIGN' }, orderBy: { updatedAt: 'desc' }, take: 5, select: marketingItemSelect }),
     prisma.marketingItem.findMany({ where: { startsAt: { gt: now }, status: 'SCHEDULED' }, orderBy: { startsAt: 'asc' }, take: 5, select: marketingItemSelect }),
     prisma.marketingItem.findMany({ where: { type: 'FLASH_DEAL', ...activeMarketingWhere(now) }, orderBy: [{ priority: 'desc' }, { startsAt: 'asc' }], take: 5, select: marketingItemSelect }),
-    prisma.marketingItem.findMany({ where: { type: 'PUSH_NOTIFICATION', startsAt: { gte: now }, status: 'SCHEDULED' }, orderBy: { startsAt: 'asc' }, take: 5, select: marketingItemSelect })
+    prisma.marketingItem.findMany({ where: { type: 'PUSH_NOTIFICATION', startsAt: { gte: now }, status: 'SCHEDULED' }, orderBy: { startsAt: 'asc' }, take: 5, select: marketingItemSelect }),
+    prisma.customer.findMany({
+      where: { points: { gt: 0 } },
+      select: { id: true, name: true, points: true },
+      orderBy: [{ points: 'desc' }, { name: 'asc' }],
+      take: 5
+    }),
+    prisma.onlineOrder.groupBy({
+      by: ['customerId'],
+      where: { status: 'DELIVERED', customerId: { not: null } },
+      _count: { customerId: true },
+      orderBy: { _count: { customerId: 'desc' } },
+      take: 5
+    })
   ]);
+  const topOrderCustomers = topCompletedOrderCounts.length
+    ? await prisma.customer.findMany({
+        where: { id: { in: topCompletedOrderCounts.map((entry) => entry.customerId) } },
+        select: { id: true, name: true }
+      })
+    : [];
+  const topOrderCustomerById = new Map(topOrderCustomers.map((customer) => [customer.id, customer]));
 
   res.json({
     kpis: {
@@ -107,6 +129,13 @@ export const marketingDashboard = asyncHandler(async (_req, res) => {
     upcomingCampaigns: upcomingCampaigns.map((item) => normalizeMarketingItem(item, now)),
     todaysFlashDeals: todaysFlashDeals.map((item) => normalizeMarketingItem(item, now)),
     scheduledNotifications: scheduledNotifications.map((item) => normalizeMarketingItem(item, now)),
+    leaderboards: {
+      topPoints: topCustomersByPoints,
+      topCompletedOrders: topCompletedOrderCounts.map((entry) => ({
+        ...topOrderCustomerById.get(entry.customerId),
+        orderCount: entry._count.customerId
+      })).filter((customer) => customer.id)
+    },
     modules: marketingModules
   });
 });

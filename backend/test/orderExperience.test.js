@@ -112,6 +112,22 @@ test('delivered orders award 50 points and increment monthly progress once', asy
   assert.equal(monthUpdates, 1);
 });
 
+test('orders that are not delivered do not award loyalty points', async () => {
+  let pointsAwarded = 0;
+  let completedOrders = 0;
+  const tx = {
+    $queryRaw: async () => [],
+    onlineOrder: { update: async () => { throw new Error('incomplete orders must not update loyalty completion'); } },
+    customer: { update: async ({ data }) => { pointsAwarded += data.points.increment || 0; } },
+    customerLoyaltyMonth: { upsert: async () => { completedOrders += 1; } }
+  };
+  for (const status of ['PENDING', 'ACCEPTED', 'PREPARING', 'CANCELLED']) {
+    await settleOrderLoyalty(tx, { id: 'order-1', customerId: 'customer-1', status: 'PENDING', loyaltyCompletedAt: null }, status);
+  }
+  assert.equal(pointsAwarded, 0);
+  assert.equal(completedOrders, 0);
+});
+
 test('retries share one reference and changed order content has a different fingerprint', () => {
   assert.deepEqual(orderIdentity(body()), orderIdentity(body()));
   const changed = orderIdentity({ ...body(), deliveryNote: 'No pepper' });
@@ -261,7 +277,7 @@ test('order handler commits before optional notifications; replay and admin read
   const { createOnlineOrder, listOnlineOrders } = await import('../src/controllers/public.controller.js');
   const customer = { id: 'customer-1', name: 'Test buyer', phone: '600000000', points: 0 };
   const saved = new Map(); let committed = false; let creations = 0;
-  const originals = { transaction: prisma.$transaction, find: prisma.onlineOrder.findUnique, list: prisma.onlineOrder.findMany, settings: prisma.appSettings.findUnique, notify: prisma.notification.create };
+  const originals = { transaction: prisma.$transaction, find: prisma.onlineOrder.findUnique, list: prisma.onlineOrder.findMany, settings: prisma.appSettings.findUnique, customerLocation: prisma.customer.findUnique, notify: prisma.notification.create };
   const tx = {
     $queryRaw: async () => [],
     customer: { findUnique: async ({ where }) => where.referralCode ? null : customer, upsert: async () => customer, update: async ({ data }) => { if (data.points?.decrement) customer.points -= data.points.decrement; if (data.points?.increment) customer.points += data.points.increment; return customer; } },
@@ -278,10 +294,11 @@ test('order handler commits before optional notifications; replay and admin read
   prisma.onlineOrder.findUnique = async ({ where }) => saved.get(where.orderNo) || null;
   prisma.onlineOrder.findMany = async () => [...saved.values()];
   prisma.appSettings.findUnique = async () => ({ deliveryFee: 500, publicOrdering: true });
+  prisma.customer.findUnique = async () => ({ region: 'Centre', city: 'Yaoundé' });
   prisma.notification.create = async () => { assert.equal(committed, true); throw new Error('Notification unavailable'); };
   const invoke = (handler, request) => new Promise((resolve, reject) => handler(request, { status(code) { this.code = code; return this; }, json(data) { resolve({ data, status: this.code || 200 }); } }, reject));
   try {
-    const req = { body: { ...body(), deliveryFee: 0 }, customerSession: { sub: customer.id, phone: customer.phone } };
+    const req = { body: { ...body(), deliveryFee: 0, availabilityLatitude: 3.848, availabilityLongitude: 11.502 }, customerSession: { sub: customer.id, phone: customer.phone } };
     const first = await invoke(createOnlineOrder, req);
     assert.equal(first.status, 201); assert.equal(first.data.total, 3500);
     const retry = await invoke(createOnlineOrder, req);
@@ -290,7 +307,7 @@ test('order handler commits before optional notifications; replay and admin read
     const admin = await invoke(listOnlineOrders, {});
     assert.equal(admin.data.items[0].id, first.data.id);
   } finally {
-    prisma.$transaction = originals.transaction; prisma.onlineOrder.findUnique = originals.find; prisma.onlineOrder.findMany = originals.list; prisma.appSettings.findUnique = originals.settings; prisma.notification.create = originals.notify;
+    prisma.$transaction = originals.transaction; prisma.onlineOrder.findUnique = originals.find; prisma.onlineOrder.findMany = originals.list; prisma.appSettings.findUnique = originals.settings; prisma.customer.findUnique = originals.customerLocation; prisma.notification.create = originals.notify;
     await prisma.$disconnect();
   }
 });

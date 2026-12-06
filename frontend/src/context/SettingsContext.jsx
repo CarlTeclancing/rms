@@ -8,7 +8,8 @@ const defaults = {
   deliveryFee: '1000',
   publicOrdering: true,
   reservations: true,
-  supportPhone: '+237671286999'
+  supportPhone: '+237671286999',
+  restaurantLocation: 'Maison Damas, Yaoundé, Cameroon'
 };
 
 const SettingsContext = createContext(null);

@@ -74,6 +74,10 @@ export default function Settings() {
               <label className="label">Support phone</label>
               <input className="input mt-1" value={form.supportPhone} onChange={(e) => setForm({ ...form, supportPhone: e.target.value })} />
             </div>
+            <div className="sm:col-span-2">
+              <label className="label">Restaurant location</label>
+              <input className="input mt-1" maxLength={250} value={form.restaurantLocation || ''} onChange={(e) => setForm({ ...form, restaurantLocation: e.target.value })} placeholder="Maison Damas, Yaounde, Cameroon" />
+            </div>
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2">

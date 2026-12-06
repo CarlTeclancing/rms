@@ -457,6 +457,35 @@ export default function Marketing() {
                 <MetricCard label="Active Campaigns" value={kpis.activeCampaigns || 0} icon={Megaphone} />
               </div>
 
+              <div className="grid gap-4 xl:grid-cols-2">
+                {[
+                  {
+                    title: 'Customer points leaderboard',
+                    rows: dashboard.leaderboards?.topPoints || [],
+                    value: (customer) => `${customer.points} points`
+                  },
+                  {
+                    title: 'Most completed orders',
+                    rows: dashboard.leaderboards?.topCompletedOrders || [],
+                    value: (customer) => `${customer.orderCount} orders`
+                  }
+                ].map((leaderboard) => (
+                  <section key={leaderboard.title} className="rounded-3xl bg-white p-5 shadow-sm">
+                    <h2 className="text-lg font-black text-[#151923]">{leaderboard.title}</h2>
+                    <p className="mt-1 text-xs font-semibold text-stone-500">Order totals include delivered orders only.</p>
+                    <ol className="mt-4 grid gap-2">
+                      {leaderboard.rows.length ? leaderboard.rows.map((customer, index) => (
+                        <li key={customer.id} className="flex items-center gap-3 rounded-2xl bg-lavender/50 px-3 py-2.5">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-sm font-black text-brand-700">{index + 1}</span>
+                          <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#151923]">{customer.name}</span>
+                          <span className="text-sm font-black text-brand-700">{leaderboard.value(customer)}</span>
+                        </li>
+                      )) : <li className="rounded-2xl bg-lavender/50 px-3 py-4 text-center text-sm font-semibold text-stone-500">No customer activity yet.</li>}
+                    </ol>
+                  </section>
+                ))}
+              </div>
+
               <div className="grid gap-4 xl:grid-cols-4">
                 <CompactList title="Recent Campaigns" items={dashboard.recentCampaigns} />
                 <CompactList title="Upcoming Campaigns" items={dashboard.upcomingCampaigns} />

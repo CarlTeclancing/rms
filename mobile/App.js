@@ -2,6 +2,7 @@ import { homeCategoryPresentation } from '../shared/homeFeed';
 import { groupMealsByCategory } from '../shared/mealCategories';
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../shared/orderExperience';
 import { loyaltyQuote, loyaltyRules } from '../shared/loyalty';
+import { isYaoundeLocation } from '../shared/cameroonLocations';
 import { displayedPopularityCount, mealPopularitySections } from '../shared/mealPopularity';
 import tokens from '../shared/designTokens.json';
 import mealGreetings from '../shared/mealGreetings.json';
@@ -9,6 +10,7 @@ import privacyPolicy from '../shared/customerPrivacy.json';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import * as Linking from 'expo-linking';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -37,7 +39,7 @@ import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-nati
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { API_URL, api, setCustomerToken, uploadCustomerAvatar, uploadPromotionImage } from './src/api';
 import { t } from './src/i18n';
-import AuthScreens, { AuthSplash } from './src/AuthScreens';
+import AuthScreens, { AuthSplash, CameroonLocationPicker } from './src/AuthScreens';
 import LoyaltyCard from './src/LoyaltyCard';
 
 const CartActionsContext = createContext(null);
@@ -56,6 +58,19 @@ const appModeKey = 'chopasap_mobile_mode';
 const splashProductsKey = 'chopasap_mobile_splash_products';
 const brandName = require('./assets/brand-name.png');
 const brandSymbol = require('./assets/brand-symbol.png');
+const defaultRestaurantLocation = 'Maison Damas, Yaoundé, Cameroon';
+
+const requestOrderLocation = async () => {
+  const permission = await Location.requestForegroundPermissionsAsync();
+  if (permission.status !== 'granted') {
+    throw new Error('Allow one-time location access to confirm that ChopASAP serves your area.');
+  }
+  const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  return {
+    availabilityLatitude: position.coords.latitude,
+    availabilityLongitude: position.coords.longitude
+  };
+};
 
 const emptyReservationForm = {
   customerName: '',
@@ -504,6 +519,7 @@ function MealDetail({ item, visible, customer, settings, language, onClose, onAd
               <View style={styles.restaurantInfoText}>
                 <Text style={styles.restaurantName}>{settings?.restaurantName || 'ChopASAP'}</Text>
                 <Text style={styles.restaurantMeta}>{t(language, 'restaurantKitchen')}</Text>
+                <Text style={styles.restaurantMeta}>{settings?.restaurantLocation || defaultRestaurantLocation}</Text>
               </View>
               <View style={styles.openBadge}><Text style={styles.openBadgeText}>{settings?.publicOrdering === false ? 'Closed' : 'Open now'}</Text></View>
             </View>
@@ -1025,7 +1041,7 @@ function AppContent() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [customer, setCustomer] = useState(null);
-  const [customerForm, setCustomerForm] = useState({ name: '', phone: '', address: '', email: '', referralCode: '' });
+  const [customerForm, setCustomerForm] = useState({ name: '', phone: '', address: '', email: '', region: '', city: '', referralCode: '' });
   const [items, setItems] = useState([]);
   const [menuCategories, setMenuCategories] = useState([]);
   const [settings, setSettings] = useState({});
@@ -1310,7 +1326,7 @@ function AppContent() {
         const parsed = JSON.parse(savedCustomer);
         setCustomerToken(parsed.sessionToken);
         setCustomer(parsed);
-        setCustomerForm({ name: parsed.name || '', phone: parsed.phone || '', email: parsed.email || '', address: parsed.address || '', profileImageUrl: parsed.profileImageUrl || '', referralCode: parsed.referralCode || '' });
+        setCustomerForm({ name: parsed.name || '', phone: parsed.phone || '', email: parsed.email || '', address: parsed.address || '', region: parsed.region || '', city: parsed.city || '', profileImageUrl: parsed.profileImageUrl || '', referralCode: parsed.referralCode || '' });
         refreshCustomer(parsed)
           .then((freshCustomer) => loadOrders(freshCustomer?.id || parsed.id))
           .catch(() => loadOrders(parsed.id));
@@ -1364,7 +1380,7 @@ function AppContent() {
     const saved = { sessionToken: customer?.sessionToken, ...nextCustomer, orderCount: nextCustomer.orderCount || 0 };
     setCustomerToken(saved.sessionToken);
     setCustomer(saved);
-    setCustomerForm({ name: saved.name || '', phone: saved.phone || '', email: saved.email || '', address: saved.address || '', profileImageUrl: saved.profileImageUrl || '', referralCode: saved.referralCode || '' });
+    setCustomerForm({ name: saved.name || '', phone: saved.phone || '', email: saved.email || '', address: saved.address || '', region: saved.region || '', city: saved.city || '', profileImageUrl: saved.profileImageUrl || '', referralCode: saved.referralCode || '' });
     setOrderForm((current) => ({
       ...current,
       customerName: saved.name || current.customerName,
@@ -1382,6 +1398,8 @@ function AppContent() {
       phone: currentCustomer.phone,
       email: currentCustomer.email || '',
       address: currentCustomer.address || '',
+      region: currentCustomer.region || '',
+      city: currentCustomer.city || '',
       referralCode: currentCustomer.referralCode || ''
     });
     await saveCustomer(response);
@@ -1389,6 +1407,9 @@ function AppContent() {
   };
 
   const submitCustomer = async () => {
+    if (!customerForm.region || !customerForm.city) {
+      return Alert.alert('ChopASAP', 'Select your region and city to create your account.');
+    }
     setSaving(true);
     try {
       const response = await api.customerSession(customerForm);
@@ -1708,6 +1729,14 @@ function AppContent() {
   const submitOrder = async () => {
     if (orderSubmittingRef.current) return;
     if (settings.publicOrdering === false) return Alert.alert('ChopASAP', 'Online ordering is currently unavailable.');
+    if (!isYaoundeLocation(customer?.region, customer?.city)) {
+      return Alert.alert(
+        'ChopASAP',
+        customer?.city
+          ? `Online ordering is not available in ${customer.city} yet. Orders from this location will not be processed.`
+          : 'Add your region and city to your profile before ordering.'
+      );
+    }
     if (!cart.length) return Alert.alert('ChopASAP', t(language, 'emptyCart'));
     if (fulfillment === 'delivery' && !orderForm.deliveryAddress.trim()) return Alert.alert('ChopASAP', t(language, 'deliveryAddress'));
     if (orderForm.isGift && (!orderForm.recipientName.trim() || !orderForm.recipientPhone.trim())) return Alert.alert('ChopASAP', t(language, 'orderForLovedOne'));
@@ -1721,6 +1750,7 @@ function AppContent() {
     let savedOrder = null;
     setSaving(true);
     try {
+      const availabilityLocation = await requestOrderLocation();
       const submittedCart = cart;
       const submittedCustomer = {
         customerName,
@@ -1740,6 +1770,7 @@ function AppContent() {
       const order = await api.createOrder({
         requestId: orderAttemptRef.current.requestId,
         fulfillment: fulfillment === 'delivery' ? 'delivery' : 'onsite',
+        ...availabilityLocation,
         ...submittedCustomer,
         customerId: customer?.id,
         deliveryFee,
@@ -1854,6 +1885,9 @@ function AppContent() {
   };
 
   const updateProfile = async () => {
+    if (!customerForm.region || !customerForm.city) {
+      return Alert.alert('ChopASAP', 'Select your region and city.');
+    }
     setSaving(true);
     try {
       const updated = await api.updateCustomer(customer.id, customerForm);
@@ -1881,7 +1915,7 @@ function AppContent() {
     setNotificationsHasMore(false);
     setCart([]);
     setProfileOpen(false);
-    setCustomerForm({ name: '', phone: '', email: '', address: '', profileImageUrl: '', referralCode: '' });
+    setCustomerForm({ name: '', phone: '', email: '', address: '', region: '', city: '', profileImageUrl: '', referralCode: '' });
   };
 
   if (loading) return customer ? <MealSkeleton /> : <AuthSplash />;
@@ -1971,7 +2005,18 @@ function AppContent() {
             }}
           >
 
-          <View>{tab === 'home' && <MealGreetingSlider />}</View>
+          <View>
+            <View style={[styles.serviceAvailabilityBanner, isYaoundeLocation(customer.region, customer.city) ? styles.serviceAvailable : styles.serviceUnavailable]}>
+              <Text style={styles.serviceAvailabilityText}>
+                {isYaoundeLocation(customer.region, customer.city)
+                  ? 'ChopASAP is currently serving Yaoundé. We check your location once when you place an order.'
+                  : customer.city
+                    ? `Online ordering is not available in ${customer.city} yet. Orders from this location will not be processed.`
+                    : 'Add your region and city in Account details to check whether online ordering is available.'}
+              </Text>
+            </View>
+            {tab === 'home' && <MealGreetingSlider />}
+          </View>
           <View style={styles.stickySearch}>
           {['home', 'meals', 'favorites'].includes(tab) ? (
             <View style={styles.searchBox}>
@@ -2846,6 +2891,7 @@ function OrderDetailModal({ visible, order, language, onClose, onWhatsApp, onReo
 
 function SupportView({ settings, language, onReserve, onPromote }) {
   const supportUrl = `https://wa.me/${cleanPhone(settings.supportPhone)}?text=${encodeURIComponent('Hello ChopASAP, I need support with my order.')}`;
+  const restaurantLocation = settings.restaurantLocation || defaultRestaurantLocation;
   return (
     <View>
       <Text style={styles.pageTitle}>{t(language, 'support')}</Text>
@@ -2857,6 +2903,17 @@ function SupportView({ settings, language, onReserve, onPromote }) {
           <Text style={styles.primaryButtonText}>{t(language, 'support')}</Text>
         </Pressable>
       </View>
+      <Pressable
+        style={[styles.supportCard, styles.restaurantProfileCard]}
+        accessibilityRole="button"
+        onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurantLocation)}`).catch(() => Alert.alert('ChopASAP', 'Could not open the restaurant location.'))}
+      >
+        <Image source={logo} style={styles.restaurantLogo} />
+        <Text style={styles.supportTitle}>{settings.restaurantName || 'ChopASAP'}</Text>
+        <Text style={styles.supportText}>{restaurantLocation}</Text>
+        <Text style={styles.cardCopy}>Currently processing customer orders in Yaoundé only.</Text>
+        <Text style={styles.linkText}>View restaurant location</Text>
+      </Pressable>
       <View style={styles.actionRow}>
         <Pressable style={styles.actionButton} onPress={onReserve}>
           <Ionicons name="calendar-outline" size={19} color={brandRed} />
@@ -2941,6 +2998,12 @@ function ProfileView({ customer, customerForm, setCustomerForm, language, choose
           <Field label={t(language, 'name')} value={customerForm.name} onChangeText={(name) => setCustomerForm({ ...customerForm, name })} />
           <Field label={t(language, 'phone')} value={customerForm.phone} onChangeText={(phone) => setCustomerForm({ ...customerForm, phone })} keyboardType="phone-pad" />
           <Field label={t(language, 'addressOptional')} value={customerForm.address || ''} onChangeText={(address) => setCustomerForm({ ...customerForm, address })} />
+          <CameroonLocationPicker
+            region={customerForm.region}
+            city={customerForm.city}
+            onChange={(location) => setCustomerForm({ ...customerForm, ...location })}
+            disabled={saving}
+          />
           <Pressable style={[styles.primaryButton, saving && styles.disabled]} onPress={onUpdateProfile} disabled={saving}>
             <Text style={styles.primaryButtonText}>{t(language, 'saveProfile')}</Text>
           </Pressable>
@@ -3123,6 +3186,7 @@ function CheckoutModal({ visible, language, cart, step, setStep, fulfillment, se
             {customer ? <View style={{ paddingHorizontal: 16 }}><LoyaltyCard customer={customer} usePoints={usePoints} setUsePoints={setUsePoints} useMonthlyReward={useMonthlyReward} setUseMonthlyReward={setUseMonthlyReward} pricing={loyaltyPricing} disabled={saving} /></View> : null}
             <PriceRows language={language} subtotal={subtotal} deliveryFee={deliveryFee} serviceFee={serviceFee} total={total} pricing={loyaltyPricing} />
             <View style={styles.checkoutCtaBox}>{/*<Text style={styles.cardCopy}>Your order is saved first. WhatsApp opens a prepared message for you to send and finalize arrangements.</Text> */}
+              <Text style={[styles.cardCopy, { marginBottom: 12 }]}>We check your location once to confirm Yaoundé service availability. The service-area check coordinates are not saved.</Text>
               <Pressable style={[styles.checkoutButton, (saving || !cart.length) && styles.disabled]} onPress={onSubmit} disabled={saving || !cart.length || (fulfillment === 'delivery' && !orderForm.deliveryAddress.trim())}>
                 <Text style={styles.primaryButtonText}>{saving ? 'Saving your order' : 'Place Order'}</Text>
               </Pressable>
@@ -3693,6 +3757,11 @@ appliedFilterRow: {
   detailPrice: { marginTop: 8, fontSize: 18, color: brandRed, fontWeight: '600' },
   detailCopy: { marginTop: 14, color: '#717680', lineHeight: 22, fontWeight: '600' },
   restaurantInfoCard: { marginTop: 14, borderRadius: 18, borderWidth: 1, borderColor: '#edf0f2', backgroundColor: '#fff', padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  serviceAvailabilityBanner: { marginHorizontal: 16, marginTop: 12, marginBottom: 8, borderRadius: 14, borderWidth: 1, padding: 12 },
+  serviceAvailable: { backgroundColor: '#eaf8f0', borderColor: '#b7e5c7' },
+  serviceUnavailable: { backgroundColor: '#fff7e6', borderColor: '#f1dda5' },
+  serviceAvailabilityText: { color: '#51420d', fontSize: 12, fontWeight: '700', lineHeight: 18 },
+  restaurantProfileCard: { marginTop: 18 },
   restaurantLogo: { width: 44, height: 44, borderRadius: 22 },
   restaurantInfoText: { flex: 1 },
   restaurantName: { color: '#171B25', fontWeight: '600' },

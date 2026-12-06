@@ -191,6 +191,8 @@ model Customer {
   phone           String        @unique
   email           String?
   address         String?
+  region          String?
+  city            String?
   profileImageUrl String?
   points          Int           @default(0)
   referralCode    String        @unique
@@ -556,6 +558,7 @@ model AppSettings {
   publicOrdering Boolean  @default(true)
   reservations   Boolean  @default(true)
   supportPhone   String   @default("+237671286999")
+  restaurantLocation String @default("Maison Damas, Yaoundé, Cameroon")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }

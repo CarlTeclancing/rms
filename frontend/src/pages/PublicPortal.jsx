@@ -1,6 +1,7 @@
 import { homeCategoryPresentation } from '../../../shared/homeFeed.js';
 import { groupMealsByCategory } from '../../../shared/mealCategories.js';
 import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
+import { cameroonLocations, cameroonRegions, isYaoundeLocation } from '../../../shared/cameroonLocations.js';
 import { BuyerSkeleton } from '../components/BuyerSkeleton.jsx';
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../../../shared/orderExperience.js';
 import { loyaltyQuote, loyaltyRules } from '../../../shared/loyalty.js';
@@ -61,6 +62,19 @@ import { useSettings } from '../context/SettingsContext.jsx';
 const fallbackImage = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80';
 const chopasapLogo = '/chopasap-logo.png';
 const brandRed = tokens.colors.primary;
+const defaultRestaurantLocation = 'Maison Damas, Yaoundé, Cameroon';
+
+const requestOrderLocation = () => new Promise((resolve, reject) => {
+  if (!navigator.geolocation) {
+    reject(new Error('Location access is required to check service availability.'));
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => resolve({ availabilityLatitude: coords.latitude, availabilityLongitude: coords.longitude }),
+    () => reject(new Error('Allow one-time location access to confirm that ChopASAP serves your area.')),
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+});
 const categoryIconPaths = {
   'African': '/icons/african.png',
   'All Meals': '/icons/all-meals.png',
@@ -350,6 +364,8 @@ const emptyCustomerForm = {
   phone: '',
   email: '',
   address: '',
+  region: '',
+  city: '',
   profileImageUrl: '',
   referralCode: ''
 };
@@ -961,6 +977,7 @@ function OrderDetailView({ order, contactUrl, onReorder }) {
 
 function MealDetail({
   item,
+  settings,
   quantity,
   selectedVariation,
   reviews = [],
@@ -1094,8 +1111,8 @@ function MealDetail({
             <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[#f8fbfc] p-3 ring-1 ring-[#e7edf0]">
               <img className="h-12 w-12 rounded-full object-cover" src={chopasapLogo} alt="ChopASAP" />
               <div className="min-w-0 flex-1">
-                <p className="font-black">ChopASAP</p>
-                <p className="text-xs text-[#717680]">Restaurant kitchen</p>
+                <p className="font-black">{settings.restaurantName || 'ChopASAP'}</p>
+                <p className="text-xs text-[#717680]">{settings.restaurantLocation || defaultRestaurantLocation}</p>
               </div>
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-black text-[#16894d]">Open Now</span>
               <ChevronRight size={24} />
@@ -1459,6 +1476,8 @@ export default function PublicPortal() {
       phone: currentCustomer.phone,
       email: currentCustomer.email || '',
       address: currentCustomer.address || '',
+      region: currentCustomer.region || '',
+      city: currentCustomer.city || '',
       referralCode: currentCustomer.referralCode || ''
     });
     saveCustomerSession(response.data);
@@ -1468,6 +1487,7 @@ export default function PublicPortal() {
   const submitCustomerSession = async (event) => {
     event.preventDefault();
     if (!isCameroonPhone(customerForm.phone)) return toast.error(PHONE_MESSAGE);
+    if (!customerForm.region || !customerForm.city) return toast.error('Select your region and city to create your account.');
     setCustomerSaving(true);
     try {
       const response = await endpoints.publicCustomerSession(customerForm);
@@ -1485,6 +1505,7 @@ export default function PublicPortal() {
     event.preventDefault();
     if (!customer?.id) return;
     if (!isCameroonPhone(customerForm.phone)) return toast.error(PHONE_MESSAGE);
+    if (!customerForm.region || !customerForm.city) return toast.error('Select your region and city.');
     setCustomerSaving(true);
     try {
       const response = await endpoints.updatePublicCustomer(customer.id, customerForm);
@@ -1885,6 +1906,11 @@ export default function PublicPortal() {
     event?.preventDefault();
     if (orderSubmittingRef.current) return;
     if (!settings.publicOrdering) return toast.error('Online ordering is currently unavailable');
+    if (!isYaoundeLocation(customer?.region, customer?.city)) {
+      return toast.error(customer?.city
+        ? `Online ordering is not available in ${customer.city} yet. Orders from this location will not be processed.`
+        : 'Add your region and city to your profile before ordering.');
+    }
     if (!cart.length) return toast.error('Add at least one meal');
     if (fulfillment === 'delivery' && !orderForm.deliveryAddress.trim()) return toast.error('Enter your delivery address');
     if (orderForm.isGift && !orderForm.recipientName.trim()) return toast.error('Enter who the meal is for');
@@ -1898,6 +1924,7 @@ export default function PublicPortal() {
     let savedOrder = null;
     setSubmitting(true);
     try {
+      const availabilityLocation = await requestOrderLocation();
       const submittedCart = cart;
       const submittedCustomer = {
         ...orderForm,
@@ -1914,6 +1941,7 @@ export default function PublicPortal() {
         requestId: orderAttemptRef.current.requestId,
         fulfillment: fulfillment === 'delivery' ? 'delivery' : 'onsite',
         ...submittedCustomer,
+        ...availabilityLocation,
         customerId: customer?.id,
         deliveryFee,
         pointsToRedeem: loyaltyPricing.pointsRedeemed,
@@ -1966,7 +1994,7 @@ export default function PublicPortal() {
         try { window.open(whatsappUrl, '_blank', 'noopener,noreferrer'); } catch { toast('Your order is saved. Use Continue to WhatsApp to reopen it.'); }
       }
     } catch (err) {
-      toast.error(savedOrder ? 'Your order is saved. Open Orders or Continue to WhatsApp.' : err.response?.data?.message || 'Could not place order');
+      toast.error(savedOrder ? 'Your order is saved. Open Orders or Continue to WhatsApp.' : err.response?.data?.message || err.message || 'Could not place order');
     } finally {
       orderSubmittingRef.current = false;
       setSubmitting(false);
@@ -2178,6 +2206,13 @@ export default function PublicPortal() {
           </aside> : null}
 
           <main className="min-w-0">
+            <div className={clsx('mb-4 rounded-2xl border px-4 py-3 text-sm font-bold', isYaoundeLocation(customer?.region, customer?.city) ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900')} role="status">
+              {isYaoundeLocation(customer?.region, customer?.city)
+                ? 'ChopASAP is currently serving Yaoundé. We check your location once when you place an order.'
+                : customer?.city
+                  ? `Online ordering is not available in ${customer.city} yet. Orders from this location will not be processed.`
+                  : 'Add your region and city in Account details to check whether online ordering is available.'}
+            </div>
             {!isFocusedPage && activeTab === 'home' ? <MealGreetingSlider /> : null}
             {!isFocusedPage && ['home', 'meals', 'favorites'].includes(activeTab) ? <div className="buyer-search-sticky">
               <div className="buyer-search">
@@ -2380,6 +2415,16 @@ export default function PublicPortal() {
                 </div>
 
                 <div className="mt-5 rounded-3xl bg-white p-5 shadow-md sm:p-7">
+                  <p className="text-xs font-black uppercase tracking-wide text-[var(--brand)]">Restaurant profile</p>
+                  <h2 className="mt-1 text-xl font-black">{settings.restaurantName || 'ChopASAP'}</h2>
+                  <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-stone-600"><MapPin size={17} />{settings.restaurantLocation || defaultRestaurantLocation}</p>
+                  <p className="mt-2 text-sm font-semibold text-stone-500">Currently processing customer orders in Yaoundé only.</p>
+                  <a className="mt-4 inline-flex items-center gap-2 text-sm font-black text-[var(--brand)]" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(settings.restaurantLocation || defaultRestaurantLocation)}`} target="_blank" rel="noreferrer">
+                    <MapPin size={16} /> View location on map
+                  </a>
+                </div>
+
+                <div className="mt-5 rounded-3xl bg-white p-5 shadow-md sm:p-7">
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <p className="text-xs font-black uppercase tracking-wide text-[var(--brand)]">Help center</p>
@@ -2577,6 +2622,20 @@ export default function PublicPortal() {
                           <span className="label">{tr(language, 'defaultAddress')}</span>
                           <input className="input mt-1" value={customerForm.address || ''} onChange={(event) => setCustomerForm({ ...customerForm, address: event.target.value })} />
                         </label>
+                        <label>
+                          <span className="label">Region</span>
+                          <select className="input mt-1" value={customerForm.region || ''} onChange={(event) => setCustomerForm({ ...customerForm, region: event.target.value, city: '' })} required>
+                            <option value="">Select your region</option>
+                            {cameroonRegions.map((region) => <option key={region} value={region}>{region}</option>)}
+                          </select>
+                        </label>
+                        <label>
+                          <span className="label">City</span>
+                          <select className="input mt-1" value={customerForm.city || ''} onChange={(event) => setCustomerForm({ ...customerForm, city: event.target.value })} required disabled={!customerForm.region}>
+                            <option value="">Select your city</option>
+                            {(cameroonLocations[customerForm.region] || []).map((city) => <option key={city} value={city}>{city}</option>)}
+                          </select>
+                        </label>
                       </div>
                       <div className="flex flex-col gap-3 sm:flex-row">
                         <button className="flex h-11 items-center justify-center rounded-xl bg-[var(--brand)] px-4 text-sm font-black text-white disabled:opacity-60" disabled={customerSaving || avatarUploading}>
@@ -2679,6 +2738,7 @@ export default function PublicPortal() {
       {selectedMeal ? (
         <MealDetail
           item={selectedMeal}
+          settings={settings}
           quantity={detailQuantity}
           selectedVariation={selectedVariation}
           reviews={mealReviews}
@@ -2900,7 +2960,8 @@ export default function PublicPortal() {
               </div>
               {customer ? <div className="px-4"><LoyaltyCard customer={customer} usePoints={usePoints} setUsePoints={setUsePoints} useMonthlyReward={useMonthlyReward} setUseMonthlyReward={setUseMonthlyReward} pricing={loyaltyPricing} disabled={submitting} /></div> : null}
               <PriceRows subtotal={subtotal} deliveryFee={deliveryFee} serviceFee={serviceFee} total={grandTotal} showService pricing={loyaltyPricing} />
-              <div className="mt-7 px-6"><p className="mb-3 text-sm text-stone-500">Your order is saved with ChopASAP first. WhatsApp opens a prepared message for you to send and finalize arrangements.</p>
+              <div className="mt-7 px-6"><p className="mb-2 text-sm text-stone-500">Your order is saved with ChopASAP first. WhatsApp opens a prepared message for you to send and finalize arrangements.</p>
+                <p className="mb-3 text-xs font-semibold text-stone-500">We check your location once to confirm Yaoundé service availability. The service-area check coordinates are not saved.</p>
                 <RedButton className="w-full rounded-md" disabled={submitting || !settings.publicOrdering || !cart.length}>
                   {submitting ? 'Saving your order?' : 'Place Order & Continue to WhatsApp'}
                 </RedButton>

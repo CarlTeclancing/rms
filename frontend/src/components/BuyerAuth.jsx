@@ -1,4 +1,5 @@
 import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
+import { cameroonLocations, cameroonRegions } from '../../../shared/cameroonLocations.js';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Mail, MailOpen, Phone } from 'lucide-react';
 import './BuyerAuth.css';
@@ -26,7 +27,7 @@ export default function BuyerAuth({ form, saving, onChange, onSubmit, items = []
   const openTerms = () => { setTermsReturn(screen); setScreen('terms'); };
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); window.scrollTo(0, 0); }, [screen]);
-  const valid = form.name.trim().length >= 2 && isCameroonPhone(form.phone) && (screen !== 'email' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((form.email || '').trim()));
+  const valid = form.name.trim().length >= 2 && isCameroonPhone(form.phone) && Boolean(form.region && form.city) && (screen !== 'email' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((form.email || '').trim()));
   const field = (key, label, type = 'text', required = true, autoComplete) => <label className="buyer-field">{label}<input name={key} type={type} {...(key === 'phone' ? { pattern: '6[0-9]{8}', maxLength: 9, inputMode: 'numeric', title: PHONE_MESSAGE, placeholder: '671286999' } : {})} value={form[key] || ''} onChange={event => onChange(current => ({ ...current, [key]: event.target.value }))} required={required} autoComplete={autoComplete} minLength={key === 'name' ? 2 : undefined} disabled={saving} /></label>;
   return <main className="buyer-auth" style={authTheme}><div className="buyer-auth-panel">
     {screen === 'welcome' ? <>
@@ -57,6 +58,15 @@ export default function BuyerAuth({ form, saving, onChange, onSubmit, items = []
         {field('phone', 'Phone number (+237)', 'tel', true, 'tel')}<p>{PHONE_MESSAGE}</p>
         {screen === 'email' && <p>Your phone number identifies your account and helps with delivery.</p>}
         {field('address', 'Address (optional)', 'text', false, 'street-address')}
+        <label className="buyer-field">Region<select value={form.region || ''} onChange={event => onChange(current => ({ ...current, region: event.target.value, city: '' }))} required disabled={saving}>
+          <option value="">Select your region</option>
+          {cameroonRegions.map(region => <option key={region} value={region}>{region}</option>)}
+        </select></label>
+        <label className="buyer-field">City<select value={form.city || ''} onChange={event => onChange(current => ({ ...current, city: event.target.value }))} required disabled={saving || !form.region}>
+          <option value="">Select your city</option>
+          {(cameroonLocations[form.region] || []).map(city => <option key={city} value={city}>{city}</option>)}
+        </select></label>
+        <p>ChopASAP currently processes orders in Yaoundé only. Orders from other cities are not processed yet.</p>
         {form.referralCode && <p className="buyer-referral">Referral bonus active</p>}
         <button className="buyer-button primary" disabled={!valid || saving} type="submit">{saving ? 'Connecting…' : 'Continue'}</button>
       </form>}

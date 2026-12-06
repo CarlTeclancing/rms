@@ -18,7 +18,7 @@
 .buyer-button:hover:not(:disabled) { filter: brightness(.94); }
 .buyer-button:disabled { cursor: not-allowed; }
 .buyer-button.primary:disabled { opacity: .5; }
-.buyer-auth button:focus-visible, .buyer-auth input:focus-visible { outline: 3px solid var(--auth-purple); outline-offset: 3px; }
+.buyer-auth button:focus-visible, .buyer-auth input:focus-visible, .buyer-auth select:focus-visible { outline: 3px solid var(--auth-purple); outline-offset: 3px; }
 .buyer-unavailable { margin: 6px 0 0; font-size: 11px; text-align: center; color: #777; }
 .buyer-text-button { display: block; min-height: 44px; margin: 0 auto; font-size: 14px; text-decoration: underline; color: #333; }
 .buyer-terms { margin: 0; color: #333; font-size: 10px; line-height: 15px; }
@@ -31,7 +31,7 @@
 .buyer-details form { display: grid; gap: 16px; }
 .buyer-field { display: grid; gap: 8px; font-size: 14px; font-weight: 500; color: #222; margin: 16px 0; }
 .buyer-details form .buyer-field { margin: 0; }
-.buyer-field input { width: 100%; min-height: 50px; border: 1px solid #ddd; border-radius: 12px; padding: 12px 14px; font-size: 16px; background: #fff; color: #111; }
+.buyer-field input, .buyer-field select { width: 100%; min-height: 50px; border: 1px solid #ddd; border-radius: 12px; padding: 12px 14px; font-size: 16px; background: #fff; color: #111; }
 .buyer-meals { list-style: none; padding: 0; }
 .buyer-meals li { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid #eee; padding: 16px 0; font-size: 14px; }
 .buyer-meals li span:last-child { flex-shrink: 0; }

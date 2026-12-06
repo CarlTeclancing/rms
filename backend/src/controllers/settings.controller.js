@@ -8,7 +8,8 @@ export const defaultSettings = {
   deliveryFee: 1000,
   publicOrdering: true,
   reservations: true,
-  supportPhone: '+237671286999'
+  supportPhone: '+237671286999',
+  restaurantLocation: 'Maison Damas, Yaoundé, Cameroon'
 };
 
 const serializeSettings = (settings) => ({
@@ -28,7 +29,7 @@ export const getSettings = asyncHandler(async (_req, res) => {
 });
 
 export const updateSettings = asyncHandler(async (req, res) => {
-  const allowed = ['restaurantName', 'shortName', 'currency', 'deliveryFee', 'publicOrdering', 'reservations', 'supportPhone'];
+  const allowed = ['restaurantName', 'shortName', 'currency', 'deliveryFee', 'publicOrdering', 'reservations', 'supportPhone', 'restaurantLocation'];
   const data = {};
 
   for (const key of allowed) {

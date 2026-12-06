@@ -14,6 +14,7 @@ const settingsValidation = [
   body('publicOrdering').optional().isBoolean(),
   body('reservations').optional().isBoolean(),
   body('supportPhone').optional().isString().trim().notEmpty(),
+  body('restaurantLocation').optional().isString().trim().notEmpty().isLength({ max: 250 }),
   validate
 ];
 

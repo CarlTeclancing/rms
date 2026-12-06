@@ -31,6 +31,12 @@
       "expo-font",
       "expo-status-bar",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow ChopASAP to check your location once at checkout for service availability."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/auth-brand.png",

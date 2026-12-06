@@ -7,6 +7,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/apiError.js';
 import { applyStockDeductions, buildSaleRowsAndDeductions } from '../services/stock.service.js';
 import { emitOrderUpdate } from '../services/realtime.service.js';
+import { canonicalCameroonLocation, isYaoundeLocation, isWithinYaoundeServiceArea } from '../../../shared/cameroonLocations.js';
 
 const menuInclude = {
   category: true,
@@ -297,8 +298,23 @@ export const createOnlineOrder = asyncHandler(async (req, res) => {
   const settings = await prisma.appSettings.findUnique({ where: { id: 'default' } });
   if (settings?.publicOrdering === false) throw new ApiError(403, 'Online ordering is currently unavailable');
   const deliveryFee = configuredDeliveryFee(req.body, settings);
-  const { items, latitude, longitude, customerId, ...customer } = req.body;
+  const { items, latitude, longitude, availabilityLatitude, availabilityLongitude, customerId, ...customer } = req.body;
   if (!items?.length) throw new ApiError(422, 'At least one item is required');
+  const customerLocation = await prisma.customer.findUnique({
+    where: { id: req.customerSession.sub },
+    select: { region: true, city: true }
+  });
+  if (!isYaoundeLocation(customerLocation?.region, customerLocation?.city)) {
+    throw new ApiError(403, 'Online ordering is currently available only in Yaounde. Orders from other locations cannot be processed.');
+  }
+  if (!isWithinYaoundeServiceArea({
+    region: customerLocation.region,
+    city: customerLocation.city,
+    latitude: availabilityLatitude,
+    longitude: availabilityLongitude
+  })) {
+    throw new ApiError(403, 'We could not confirm that you are in Yaounde. Allow one-time location access at checkout and try again.');
+  }
 
   let order;
   try {
@@ -393,6 +409,9 @@ export const createOnlineOrder = asyncHandler(async (req, res) => {
 export const upsertPublicCustomer = asyncHandler(async (req, res) => {
   const phone = cleanPhone(req.body.phone);
   if (!phone) throw new ApiError(422, 'Phone number is required');
+  const locationProvided = Boolean(req.body.region || req.body.city);
+  const location = locationProvided ? canonicalCameroonLocation(req.body.region, req.body.city) : null;
+  if (locationProvided && !location) throw new ApiError(422, 'Choose a valid Cameroon region and city.');
   const referralCode = cleanReferralCode(req.body.referralCode || req.body.ref);
 
   const customer = await prisma.$transaction(async (tx) => {
@@ -403,7 +422,8 @@ export const upsertPublicCustomer = asyncHandler(async (req, res) => {
         data: {
           name: req.body.name,
           email: req.body.email || undefined,
-          address: req.body.address || undefined
+          address: req.body.address || undefined,
+          ...(location ? { region: location.region, city: location.city } : {})
         },
         include: { _count: { select: { referrals: true } } }
       });
@@ -419,6 +439,8 @@ export const upsertPublicCustomer = asyncHandler(async (req, res) => {
         phone,
         email: req.body.email || null,
         address: req.body.address || null,
+        region: location?.region || null,
+        city: location?.city || null,
         referralCode: ownReferralCode,
         referredById: referrer && referrer.phone !== phone ? referrer.id : null,
         points: referrer && referrer.phone !== phone ? 10 : 0
@@ -447,6 +469,12 @@ export const updatePublicCustomer = asyncHandler(async (req, res) => {
     if (req.body[key] !== undefined) data[key] = req.body[key] || null;
   }
   if (req.body.phone !== undefined) data.phone = cleanPhone(req.body.phone);
+  if (req.body.region !== undefined || req.body.city !== undefined) {
+    const location = canonicalCameroonLocation(req.body.region, req.body.city);
+    if (!location) throw new ApiError(422, 'Choose a valid Cameroon region and city.');
+    data.region = location.region;
+    data.city = location.city;
+  }
 
   const customer = await prisma.customer.update({
     where: { id: req.params.id },

@@ -41,6 +41,7 @@ export default function OnlineOrders() {
   const [toDate, setToDate] = useState('');
   const [trackingDrafts, setTrackingDrafts] = useState({});
   const [driverDrafts, setDriverDrafts] = useState({});
+  const [expandedOrderId, setExpandedOrderId] = useState('');
   const [agentForm, setAgentForm] = useState({ code: '', name: '', phone: '', vehicleInfo: '', photoUrl: '' });
   const orders = data?.items || [];
   const visibleOrders = orders.filter(order => (statusFilter === 'ALL' || order.status === statusFilter) && `${order.orderNo} ${order.customerName} ${order.customerPhone}`.toLowerCase().includes(search.toLowerCase()) && (!fromDate || new Date(order.createdAt) >= new Date(fromDate + 'T00:00:00')) && (!toDate || new Date(order.createdAt) <= new Date(toDate + 'T23:59:59.999')));
@@ -192,8 +193,56 @@ export default function OnlineOrders() {
         <label className="label">To date<input className="input mt-2" type="date" value={toDate} onChange={e => setToDate(e.target.value)} /></label>
       </section>
       {visibleOrders.length ? (
-        <div className="grid gap-4">
-          {visibleOrders.map((order) => (
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-line text-sm">
+              <thead className="bg-lavender text-left text-xs uppercase text-brand-purple">
+                <tr>
+                  {['Order', 'Customer', 'Delivery location', 'Total', 'Status', 'Delivery agent'].map((label) => <th key={label} className="whitespace-nowrap px-4 py-3 font-black">{label}</th>)}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line bg-white">
+                {visibleOrders.map((order) => (
+                  <tr key={order.id}>
+                    <td className="px-4 py-3">
+                      <button type="button" className="text-left font-black text-brand-700 underline" aria-expanded={expandedOrderId === order.id} onClick={() => setExpandedOrderId((current) => current === order.id ? '' : order.id)}>
+                        {order.orderNo}
+                      </button>
+                      <p className="mt-1 whitespace-nowrap text-xs font-semibold text-stone-500">{new Date(order.createdAt).toLocaleString()}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-bold">{order.customerName}</p>
+                      <p className="text-xs text-stone-500">{order.customerPhone}</p>
+                    </td>
+                    <td className="max-w-[240px] px-4 py-3 text-stone-600">{order.deliveryAddress}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-black">{currency(order.total)}</td>
+                    <td className="px-4 py-3">
+                      <select className="input h-10 min-w-[150px]" aria-label={`Update status for ${order.orderNo}`} disabled={updatingId === order.id} value={order.status || 'PENDING'} onChange={(event) => updateOrderStatus(order.id, event.target.value)}>
+                        {statuses.map((status) => <option key={status} value={status}>{formatStatus(status)}</option>)}
+                      </select>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex min-w-[220px] gap-2">
+                        <select
+                          className="input h-10 min-w-0 flex-1"
+                          aria-label={`Assign delivery agent for ${order.orderNo}`}
+                          value={driverDrafts[order.id] ?? order.deliveryAgent?.code ?? ''}
+                          onChange={(event) => setDriverDrafts((current) => ({ ...current, [order.id]: event.target.value }))}
+                        >
+                          <option value="">Choose agent</option>
+                          {agents.map((agent) => <option key={agent.id} value={agent.code}>{agent.code} - {agent.name}</option>)}
+                        </select>
+                        <button className="btn-secondary h-10 px-3" type="button" title="Assign agent" disabled={updatingId === order.id || !(driverDrafts[order.id] ?? order.deliveryAgent?.code)} onClick={() => assignDriver(order)}>
+                          <Truck size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {visibleOrders.filter((order) => order.id === expandedOrderId).map((order) => (
             <article key={order.id} className="card p-4">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0">

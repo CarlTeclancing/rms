@@ -23,8 +23,11 @@ export function validateOrderInput(body) {
     }
     if (body.recipientAddress != null && (typeof body.recipientAddress !== 'string' || body.recipientAddress.length > 500)) throw new ApiError(422, 'Invalid recipient address');
   }
-  for (const [key, limit] of [['latitude', 90], ['longitude', 180]]) {
+  for (const [key, limit] of [['latitude', 90], ['longitude', 180], ['availabilityLatitude', 90], ['availabilityLongitude', 180]]) {
     if (body[key] != null && body[key] !== '' && (!Number.isFinite(Number(body[key])) || Math.abs(Number(body[key])) > limit)) throw new ApiError(422, `Invalid ${key}`);
+  }
+  if ((body.availabilityLatitude == null) !== (body.availabilityLongitude == null)) {
+    throw new ApiError(422, 'Current location is required to check service availability.');
   }
 }
 
