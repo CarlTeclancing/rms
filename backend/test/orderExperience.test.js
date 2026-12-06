@@ -172,23 +172,26 @@ test('customer sessions cannot access a different account or use forged tokens',
 test('customer login requires an existing matching name and phone', async () => {
   const { prisma } = await import('../src/config/prisma.js');
   const { loginPublicCustomer } = await import('../src/controllers/public.controller.js');
-  const customer = { id: 'customer-login', name: 'Chantal Buyer', phone: '600000003', points: 0 };
+  const customer = { id: 'customer-login', name: 'Chantal Buyer', phone: '+237600000003', points: 0 };
   const originals = {
     findCustomer: prisma.customer.findUnique,
+    findCustomers: prisma.customer.findMany,
     countOrders: prisma.onlineOrder.count,
     loyaltyMonth: prisma.customerLoyaltyMonth.findUnique
   };
-  prisma.customer.findUnique = async ({ where }) => where.phone === customer.phone ? customer : null;
+  prisma.customer.findUnique = async () => null;
+  prisma.customer.findMany = async ({ where }) => where.phone.endsWith === '600000003' ? [customer] : [];
   prisma.onlineOrder.count = async () => 0;
   prisma.customerLoyaltyMonth.findUnique = async () => null;
   const invoke = name => new Promise((resolve, reject) => loginPublicCustomer(
-    { body: { name, phone: customer.phone } },
+    { body: { name, phone: '600000003' } },
     { json: resolve },
     reject
   ));
   try {
     const response = await invoke('  CHANTAL   BUYER ');
     assert.equal(response.id, customer.id);
+    assert.equal(response.phone, '600000003');
     assert.ok(response.sessionToken);
     await assert.rejects(invoke('Someone Else'), { statusCode: 401 });
     await assert.rejects(new Promise((resolve, reject) => loginPublicCustomer(
@@ -198,6 +201,7 @@ test('customer login requires an existing matching name and phone', async () => 
     )), { statusCode: 401 });
   } finally {
     prisma.customer.findUnique = originals.findCustomer;
+    prisma.customer.findMany = originals.findCustomers;
     prisma.onlineOrder.count = originals.countOrders;
     prisma.customerLoyaltyMonth.findUnique = originals.loyaltyMonth;
   }
@@ -215,7 +219,8 @@ test('customer registration creates a new account and does not overwrite existin
   let created;
   const tx = {
     customer: {
-      findUnique: async ({ where }) => where.phone ? existing : null,
+      findUnique: async ({ where }) => where.phone && where.phone === existing?.phone ? existing : null,
+      findMany: async ({ where }) => where.phone.endsWith ? existing ? [existing] : [] : [],
       create: async ({ data }) => {
         created = { id: 'customer-register', ...data, points: data.points, _count: { referrals: 0 } };
         return created;
@@ -236,7 +241,7 @@ test('customer registration creates a new account and does not overwrite existin
     assert.equal(response.region, 'Centre');
     assert.equal(response.city, 'Yaoundé');
     assert.equal(created.address, 'Test Street');
-    existing = response;
+    existing = { ...response, phone: `+237${response.phone}` };
     await assert.rejects(invoke(), { statusCode: 409 });
     assert.equal(existing.name, 'New Customer');
   } finally {

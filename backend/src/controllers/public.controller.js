@@ -28,6 +28,15 @@ const menuInclude = {
 };
 const orderTransactionOptions = { maxWait: 10000, timeout: 20000 };
 const cleanPhone = (phone = '') => String(phone).replace(/\s+/g, '').trim();
+const normalizeCameroonPhone = (phone = '') => {
+  const digits = String(phone).replace(/\D/g, '');
+  const localPhone = digits.startsWith('00237')
+    ? digits.slice(5)
+    : digits.startsWith('237')
+      ? digits.slice(3)
+      : digits;
+  return /^6\d{8}$/.test(localPhone) ? localPhone : '';
+};
 const normalizeCustomerName = (name = '') => String(name).trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 const cleanReferralCode = (code = '') => String(code).replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 24);
 const cleanAgentCode = (code = '') => String(code).replace(/[^a-z0-9-]/gi, '').toUpperCase().slice(0, 24);
@@ -126,10 +135,23 @@ const driverCommissionFor = (order) => Number((Number(order.deliveryFee || 0) * 
 const serializeCustomer = async (customer, orderCount = 0, tx = prisma) => ({
   loyalty: await getLoyaltyStatus(tx, customer),
   ...customer,
+  phone: normalizeCameroonPhone(customer.phone) || customer.phone,
   orderCount,
   sessionToken: signCustomerSession(customer),
   referralCount: customer._count?.referrals || customer.referralCount || 0
 });
+
+const findCustomersByCameroonPhone = async (tx, phone) => {
+  const include = { _count: { select: { referrals: true } } };
+  const exact = await tx.customer.findUnique({ where: { phone }, include });
+  if (exact) return [exact];
+
+  const possibleMatches = await tx.customer.findMany({
+    where: { phone: { endsWith: phone } },
+    include
+  });
+  return possibleMatches.filter((customer) => normalizeCameroonPhone(customer.phone) === phone);
+};
 
 const reviewSummary = (reviews = [], count = reviews.length) => {
   const averageRating = reviews.length
@@ -418,8 +440,8 @@ export const registerPublicCustomer = asyncHandler(async (req, res) => {
   let customer;
   try {
     customer = await prisma.$transaction(async (tx) => {
-      const existing = await tx.customer.findUnique({ where: { phone } });
-      if (existing) throw new ApiError(409, 'An account with this phone number already exists. Log in instead.');
+      const existing = await findCustomersByCameroonPhone(tx, phone);
+      if (existing.length) throw new ApiError(409, 'An account with this phone number already exists. Log in instead.');
 
       const referrer = referralCode
         ? await tx.customer.findUnique({ where: { referralCode } })
@@ -463,13 +485,12 @@ export const registerPublicCustomer = asyncHandler(async (req, res) => {
 
 export const loginPublicCustomer = asyncHandler(async (req, res) => {
   const phone = cleanPhone(req.body.phone);
-  const customer = await prisma.customer.findUnique({
-    where: { phone },
-    include: { _count: { select: { referrals: true } } }
-  });
-  if (!customer || normalizeCustomerName(customer.name) !== normalizeCustomerName(req.body.name)) {
+  const matches = await findCustomersByCameroonPhone(prisma, phone);
+  const matchingCustomers = matches.filter((customer) => normalizeCustomerName(customer.name) === normalizeCustomerName(req.body.name));
+  if (matchingCustomers.length !== 1) {
     throw new ApiError(401, 'Name or phone number does not match an account. Create an account if you are new.');
   }
+  const [customer] = matchingCustomers;
 
   const orderCount = await prisma.onlineOrder.count({
     where: { OR: [{ customerId: customer.id }, { customerPhone: customer.phone }] }
