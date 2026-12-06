@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { collectCustomerNotifications, pageCustomerNotifications } from '../../../shared/customerNotifications.js';
 
-export const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+export const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
 if (import.meta.env.PROD && !import.meta.env.VITE_API_URL) {
   console.warn('VITE_API_URL is not set. The app will try localhost and API calls will fail in production.');

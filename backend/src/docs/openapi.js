@@ -7,7 +7,7 @@ export const openApiSpec = {
   },
   servers: [
     { url: '/api', description: 'Current host' },
-    { url: 'http://localhost:5000/api', description: 'Local development' }
+    { url: 'http://localhost:5001/api', description: 'Local development' }
   ],
   tags: [
     { name: 'Auth' },

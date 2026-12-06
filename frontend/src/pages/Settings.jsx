@@ -27,7 +27,7 @@ export default function Settings() {
   };
 
   const systemSettings = [
-    { title: 'API base URL', value: import.meta.env.VITE_API_URL || 'http://localhost:5000/api', icon: Database },
+    { title: 'API base URL', value: import.meta.env.VITE_API_URL || 'http://localhost:5001/api', icon: Database },
     { title: 'Authentication', value: 'JWT bearer tokens with role permissions', icon: KeyRound },
     { title: 'File storage', value: 'Cloudinary receipt uploads', icon: Cloud },
     { title: 'Security', value: 'Helmet, rate limits, bcrypt, validation, protected routes', icon: ShieldCheck }

@@ -4,6 +4,7 @@ import { collectCustomerNotifications, pageCustomerNotifications } from '../../s
 
 const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL;
 const productionApiUrl = 'https://rms-ruddy-nine.vercel.app/api';
+const localApiUrl = 'http://localhost:5001/api';
 
 function getExpoHost() {
   const hostUri =
@@ -14,18 +15,39 @@ function getExpoHost() {
   return hostUri?.split(':')[0];
 }
 
+function isLocalApiUrl(url) {
+  return url.includes('localhost') || url.includes('127.0.0.1');
+}
+
+function updateLocalApiPort(url) {
+  return url.replace(/:5000(?=\/|$)/, ':5001');
+}
+
 function getApiUrl() {
-  if (configuredApiUrl && !configuredApiUrl.includes('localhost') && !configuredApiUrl.includes('127.0.0.1')) {
+  const expoHost = getExpoHost();
+
+  if (__DEV__) {
+    if (Platform.OS === 'web') {
+      return configuredApiUrl && isLocalApiUrl(configuredApiUrl)
+        ? updateLocalApiPort(configuredApiUrl)
+        : localApiUrl;
+    }
+
+    if (expoHost) {
+      return `http://${expoHost}:5001/api`;
+    }
+  }
+
+  if (configuredApiUrl) {
     return configuredApiUrl;
   }
 
   if (Platform.OS === 'web') {
-    return configuredApiUrl || productionApiUrl;
+    return productionApiUrl;
   }
 
-  const expoHost = getExpoHost();
   if (expoHost) {
-    return `http://${expoHost}:5000/api`;
+    return `http://${expoHost}:5001/api`;
   }
 
   if (Platform.OS === 'android') {
