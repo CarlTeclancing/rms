@@ -1,3 +1,4 @@
+import { groupMealsByCategory } from '../../../shared/mealCategories.js';
 import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
 import { BuyerSkeleton } from '../components/BuyerSkeleton.jsx';
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../../../shared/orderExperience.js';
@@ -1222,7 +1223,7 @@ export default function PublicPortal() {
   const socketRef = useRef(null);
 
   const items = data?.items || [];
-  const categories = [...new Set(items.map((item) => item.category?.name).filter(Boolean))];
+  const categories = groupMealsByCategory(items).map(category => category.name);
   const filteredItems = items.filter((item) => (!mealFilters.categories.length || mealFilters.categories.includes(item.category?.name)) && (mealFilters.minPrice === '' || Number(item.price) >= Number(mealFilters.minPrice)) && (mealFilters.maxPrice === '' || Number(item.price) <= Number(mealFilters.maxPrice)) && `${item.name} ${item.category?.name || ''}`.toLowerCase().includes(search.toLowerCase()));
   const favoriteItems = filteredItems.filter((item) => favorites.includes(item.id));
   const marketingBannerSource = [
@@ -2074,13 +2075,7 @@ export default function PublicPortal() {
   );
 
   const renderGroupedMeals = (list) => {
-    const groups = new Map();
-    list.forEach(item => {
-      const name = item.category?.name || 'Kitchen';
-      if (!groups.has(name)) groups.set(name, []);
-      groups.get(name).push(item);
-    });
-    return [...groups].map(([name, meals]) => <section key={name} className="mb-6">
+    return groupMealsByCategory(list).map(({ name, items: meals }) => <section key={name} className="mb-6">
       <div className="mb-3 flex items-center justify-between gap-3"><h2>{name}</h2><span className="text-xs text-[#717680]">{meals.length}</span></div>
       {renderMeals(meals)}
     </section>);
@@ -2194,7 +2189,7 @@ export default function PublicPortal() {
                     <span className="text-sm text-[#717680]">{filteredItems.length} meals</span>
                   </div>
                   <div>
-                    {filteredItems.length ? renderMeals(filteredItems) : <div className="rounded-3xl bg-white p-8 text-center font-semibold text-stone-500 shadow-md">{items.length ? 'No meals match your search.' : 'No meals are available yet.'}</div>}
+                    {filteredItems.length ? renderGroupedMeals(filteredItems) : <div className="rounded-3xl bg-white p-8 text-center font-semibold text-stone-500 shadow-md">{items.length ? 'No meals match your search.' : 'No meals are available yet.'}</div>}
                   </div>
                 </section>
 

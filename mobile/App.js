@@ -1,3 +1,4 @@
+import { groupMealsByCategory } from '../shared/mealCategories';
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../shared/orderExperience';
 import { loyaltyQuote, loyaltyRules } from '../shared/loyalty';
 import { displayedPopularityCount, mealPopularitySections } from '../shared/mealPopularity';
@@ -2362,22 +2363,6 @@ function LegacyOrdersView({ orders, activeOrders, language }) {
   );
 }
 
-function groupMealsByCategory(items, categories = []) {
-  const seededGroups = categories.map((category) => ({
-    ...category,
-    items: []
-  }));
-  return items.reduce((groups, item) => {
-    const name = item.category?.name || 'Kitchen';
-    const existing = groups.find((group) => group.name === name);
-    if (existing) {
-      existing.items.push(item);
-      return groups;
-    }
-    return [...groups, { ...(item.category || { name }), items: [item] }];
-  }, seededGroups);
-}
-
 function HomeView({ items, popularItems, menuCategories, favorites, promotions, marketing, flashSale, language, onOpen, onFavorite, onShare, onFlashSale, onCampaignAction }) {
  const visibleItems = items;
   const campaigns = [...(marketing?.banners || []), ...(marketing?.hero ? [marketing.hero] : []), ...(marketing?.items || []).filter(item => customerFacingMarketingTypes.includes(item.type))].filter((item,index,all) => item?.id && all.findIndex(other => other.id === item.id) === index);
@@ -2385,7 +2370,7 @@ function HomeView({ items, popularItems, menuCategories, favorites, promotions, 
   return <View>
     {slides.length > 0 && <PromotionCarousel slides={slides} onAction={onCampaignAction} />}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRail}>
-      {['all', ...menuCategories.map(category => category.name)].map(name => ( <View key={name} style={styles.categoryChip}>{categoryIconSources[
+      {['all', ...groupMealsByCategory(popularItems || items).map(category => category.name)].map(name => ( <View key={name} style={styles.categoryChip}>{categoryIconSources[
         name === 'all' ? 'All Meals' : name
         ] ? (
           <Image
@@ -2406,7 +2391,7 @@ function HomeView({ items, popularItems, menuCategories, favorites, promotions, 
     </ScrollView> 
     {flashSale && <Pressable style={styles.flashBanner} onPress={onFlashSale}><Ionicons name="pricetag-outline" size={22} color={brandRed} /><View style={{ flex: 1 }}><Text style={styles.cardTitle}>{flashSale.title}</Text><Text style={styles.cardCopy}>{flashSale.description || 'View this onsite offer'}</Text></View></Pressable>}
     <View style={styles.sectionHeaderRow}><Text style={styles.pageTitle}>Today's menu</Text><Text style={styles.cardCopy}>{visibleItems.length} meals</Text></View>
-    <View style={styles.mealGrid}>{visibleItems.map(item => <MealCard key={item.id} item={item} favorite={favorites.includes(item.id)} onOpen={onOpen} onFavorite={onFavorite} onShare={onShare} />)}</View>
+    <View>{groupMealsByCategory(visibleItems).map(category => <CategoryMealSection key={category.name} category={category} favorites={favorites} onOpen={onOpen} onFavorite={onFavorite} onShare={onShare} />)}</View>
     {!visibleItems.length && <Text style={styles.emptyText}>No meals match your search. Try another category or clear your search.</Text>}
     <PopularMealSections items={popularItems || items} onOpen={onOpen} />
   </View>;
