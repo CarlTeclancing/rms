@@ -1,6 +1,6 @@
 import { homeCategoryPresentation } from '../../../shared/homeFeed.js';
 import { groupMealsByCategory } from '../../../shared/mealCategories.js';
-import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
+import { isCameroonPhone, normalizeCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
 import { cameroonLocations, cameroonRegions, isYaoundeLocation } from '../../../shared/cameroonLocations.js';
 import { BuyerSkeleton } from '../components/BuyerSkeleton.jsx';
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../../../shared/orderExperience.js';
@@ -1478,10 +1478,11 @@ export default function PublicPortal() {
 
   const submitCustomerLogin = async (event) => {
     event.preventDefault();
-    if (!isCameroonPhone(customerForm.phone)) return toast.error(PHONE_MESSAGE);
+    const phone = normalizeCameroonPhone(customerForm.phone);
+    if (!phone) return toast.error(PHONE_MESSAGE);
     setCustomerSaving(true);
     try {
-      const response = await endpoints.publicCustomerSession({ name: customerForm.name, phone: customerForm.phone });
+      const response = await endpoints.publicCustomerSession({ name: customerForm.name.trim(), phone });
       saveCustomerSession(response.data);
       await loadCustomerOrders(response.data.id);
       toast.success('Welcome back');

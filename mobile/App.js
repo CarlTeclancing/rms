@@ -3,6 +3,7 @@ import { groupMealsByCategory } from '../shared/mealCategories';
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../shared/orderExperience';
 import { loyaltyQuote, loyaltyRules } from '../shared/loyalty';
 import { isYaoundeLocation } from '../shared/cameroonLocations';
+import { normalizeCameroonPhone, PHONE_MESSAGE } from '../shared/phone';
 import { displayedPopularityCount, mealPopularitySections } from '../shared/mealPopularity';
 import tokens from '../shared/designTokens.json';
 import mealGreetings from '../shared/mealGreetings.json';
@@ -1426,12 +1427,12 @@ function AppContent() {
   };
 
   const submitCustomerLogin = async () => {
-    if (!customerForm.name.trim() || !customerForm.phone.trim()) {
-      return Alert.alert('ChopASAP', 'Enter your name and phone number to log in.');
-    }
+    const phone = normalizeCameroonPhone(customerForm.phone);
+    if (!customerForm.name.trim()) return Alert.alert('ChopASAP', 'Enter your name to log in.');
+    if (!phone) return Alert.alert('ChopASAP', PHONE_MESSAGE);
     setSaving(true);
     try {
-      const response = await api.customerSession({ name: customerForm.name, phone: customerForm.phone });
+      const response = await api.customerSession({ name: customerForm.name.trim(), phone });
       await saveCustomer(response);
       await refreshApp();
       setTab('home');

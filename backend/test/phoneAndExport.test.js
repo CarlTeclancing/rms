@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isCameroonPhone, customerWhatsAppUrl } from '../../shared/phone.js';
+import { isCameroonPhone, normalizeCameroonPhone, customerWhatsAppUrl } from '../../shared/phone.js';
 import { validateOrderInput } from '../src/services/orderValidation.service.js';
 import { csvText, fetchAllRows } from '../../frontend/src/utils/customerExport.js';
 import router from '../src/routes/public.routes.js';
@@ -8,6 +8,10 @@ import { validationResult } from 'express-validator';
 
 test('Cameroon numbers require nine ASCII digits starting with 6', () => {
   assert.equal(isCameroonPhone('671286999'), true);
+  assert.equal(normalizeCameroonPhone('672765292'), '672765292');
+  assert.equal(normalizeCameroonPhone('+237 672 765 292'), '672765292');
+  assert.equal(normalizeCameroonPhone('00237 672 765 292'), '672765292');
+  assert.equal(normalizeCameroonPhone('771286999'), '');
   for (const value of ['', '67128699', '6712869990', '771286999', '+237671286999', '671 286999', '67128699a', 671286999, null]) {
     assert.equal(isCameroonPhone(value), false);
   }

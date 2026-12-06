@@ -11,7 +11,7 @@ import GuestMeals from './GuestMeals';
 import terms from '../../shared/customerTerms.json';
 import privacy from '../../shared/customerPrivacy.json';
 import { cameroonLocations, cameroonRegions } from '../../shared/cameroonLocations';
-import { isCameroonPhone, PHONE_MESSAGE } from '../../shared/phone';
+import { isCameroonPhone, normalizeCameroonPhone, PHONE_MESSAGE } from '../../shared/phone';
 
 const brandColor = tokens.colors.primary;
 
@@ -102,7 +102,7 @@ export default function AuthScreens({ form, setForm, saving, onRegister, onLogin
   const openLegal = legalScreen => { setLegalReturn(screen); setScreen(legalScreen); };
   const legalDocument = screen === 'terms' ? terms : privacy;
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((form.email || '').trim());
-  const validLogin = form.name.trim().length >= 2 && isCameroonPhone(form.phone);
+  const validLogin = form.name.trim().length >= 2 && Boolean(normalizeCameroonPhone(form.phone));
   const validBasics = form.name.trim().length >= 2 && emailValid && isCameroonPhone(form.phone);
   const validLocation = Boolean(form.region && form.city);
   const back = () => {
@@ -110,9 +110,9 @@ export default function AuthScreens({ form, setForm, saving, onRegister, onLogin
     if (screen === 'register' && registrationStep === 2) return setRegistrationStep(1);
     setScreen('welcome');
   };
-  const field = (key, label, keyboardType = 'default', required = true) => <View style={s.field} key={key}>
+  const field = (key, label, keyboardType = 'default', required = true, allowInternationalPhone = false) => <View style={s.field} key={key}>
     <Text style={s.label}>{label}</Text>
-    <TextInput accessibilityLabel={label} style={s.input} value={form[key] || ''} onChangeText={value => setForm(current => ({ ...current, [key]: value }))} keyboardType={keyboardType} autoCapitalize={key === 'email' ? 'none' : 'words'} autoCorrect={key !== 'email'} maxLength={key === 'phone' ? 9 : undefined} placeholder={key === 'phone' ? '671286999' : undefined} editable={!saving} />
+    <TextInput accessibilityLabel={label} style={s.input} value={form[key] || ''} onChangeText={value => setForm(current => ({ ...current, [key]: value }))} keyboardType={keyboardType} autoCapitalize={key === 'email' ? 'none' : 'words'} autoCorrect={key !== 'email'} maxLength={key === 'phone' ? (allowInternationalPhone ? 16 : 9) : undefined} placeholder={key === 'phone' ? (allowInternationalPhone ? '+237 671 286 999' : '671286999') : undefined} editable={!saving} />
     {key === 'phone' ? <Text style={s.fieldHint}>{PHONE_MESSAGE}</Text> : null}
   </View>;
   const button = (label, icon, action, primary = false, disabled = false) => <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={action} style={({ pressed }) => [s.button, primary && s.primary, pressed && { opacity: 0.75 }]}>
@@ -171,7 +171,7 @@ export default function AuthScreens({ form, setForm, saving, onRegister, onLogin
         </> : <>
           <Text style={s.copy}>Use the name and phone number on your account. No password required.</Text>
           {field('name', 'Full name')}
-          {field('phone', 'Phone number', 'phone-pad')}
+          {field('phone', 'Phone number', 'phone-pad', true, true)}
           {button(saving ? 'Logging in…' : 'Log in', 'log-in-outline', onLogin, true, !validLogin || saving)}
           <Text style={s.switchText}>New to ChopASAP? <Text accessibilityRole="link" style={s.switchLink} onPress={() => { setRegistrationStep(1); setScreen('register'); }}>Create an account</Text></Text>
         </>}

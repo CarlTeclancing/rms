@@ -1,4 +1,4 @@
-import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
+import { isCameroonPhone, normalizeCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
 import { cameroonLocations, cameroonRegions } from '../../../shared/cameroonLocations.js';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, LogIn, Search, UserPlus } from 'lucide-react';
@@ -28,12 +28,12 @@ export default function BuyerAuth({ form, saving, onChange, onRegister, onLogin,
   const openTerms = () => { setTermsReturn(screen); setScreen('terms'); };
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); window.scrollTo(0, 0); }, [screen, registrationStep]);
-  const validLogin = form.name.trim().length >= 2 && isCameroonPhone(form.phone);
+  const validLogin = form.name.trim().length >= 2 && Boolean(normalizeCameroonPhone(form.phone));
   const validBasics = form.name.trim().length >= 2
     && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((form.email || '').trim())
     && isCameroonPhone(form.phone);
   const validLocation = Boolean(form.region && form.city);
-  const field = (key, label, type = 'text', required = true, autoComplete) => <label className="buyer-field">{label}<input name={key} type={type} {...(key === 'phone' ? { pattern: '6[0-9]{8}', maxLength: 9, inputMode: 'numeric', title: PHONE_MESSAGE, placeholder: '671286999' } : {})} value={form[key] || ''} onChange={event => onChange(current => ({ ...current, [key]: event.target.value }))} required={required} autoComplete={autoComplete} minLength={key === 'name' ? 2 : undefined} disabled={saving} /></label>;
+  const field = (key, label, type = 'text', required = true, autoComplete, allowInternationalPhone = false) => <label className="buyer-field">{label}<input name={key} type={type} {...(key === 'phone' ? { ...(allowInternationalPhone ? { maxLength: 16, placeholder: '+237 671 286 999' } : { pattern: '6[0-9]{8}', maxLength: 9, placeholder: '671286999' }), inputMode: 'tel', title: PHONE_MESSAGE } : {})} value={form[key] || ''} onChange={event => onChange(current => ({ ...current, [key]: event.target.value }))} required={required} autoComplete={autoComplete} minLength={key === 'name' ? 2 : undefined} disabled={saving} /></label>;
   const back = () => {
     if (screen === 'terms') return setScreen(termsReturn);
     if (screen === 'register' && registrationStep === 2) return setRegistrationStep(1);
@@ -105,7 +105,7 @@ export default function BuyerAuth({ form, saving, onChange, onRegister, onLogin,
         </> : <>
           <p>Use the name and phone number on your account. No password required.</p>
           {field('name', 'Full name', 'text', true, 'name')}
-          {field('phone', 'Phone number', 'tel', true, 'tel')}
+          {field('phone', 'Phone number', 'tel', true, 'tel', true)}
           <p>{PHONE_MESSAGE}</p>
           <button className="buyer-button primary" disabled={!validLogin || saving} type="submit">{saving ? 'Logging in…' : 'Log in'}</button>
           <p className="buyer-auth-switch">New to ChopASAP? <button type="button" onClick={() => { setRegistrationStep(1); setScreen('register'); }}>Create an account</button></p>
