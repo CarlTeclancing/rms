@@ -5,8 +5,10 @@ import {
   createMenuItem,
   deleteMenuItem,
   listIngredients,
+  listMealReviews,
   listMenuCategories,
   listMenuItems,
+  updateMealReviewVisibility,
   updateMenuCategory,
   updateMenuItem
 } from '../controllers/menu.controller.js';
@@ -16,6 +18,14 @@ import { validate } from '../middleware/errorHandler.js';
 const router = Router();
 
 router.get('/menu-items', authenticate, listMenuItems);
+router.get('/meal-reviews', authenticate, authorize('menu:write'), listMealReviews);
+router.patch(
+  '/meal-reviews/:id/visibility',
+  authenticate,
+  authorize('menu:write'),
+  [body('isVisible').isBoolean(), validate],
+  updateMealReviewVisibility
+);
 router.post(
   '/menu-items',
   authenticate,

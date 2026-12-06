@@ -269,6 +269,7 @@ model MealReview {
   customerPhone String?
   rating        Int
   comment       String?
+  isVisible     Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

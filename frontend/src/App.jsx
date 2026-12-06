@@ -9,6 +9,7 @@ const BusinessIntelligence = lazy(() => import('./pages/BusinessIntelligence.jsx
 const Expenses = lazy(() => import('./pages/Expenses.jsx'));
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Menu = lazy(() => import('./pages/Menu.jsx'));
+const Reviews = lazy(() => import('./pages/Reviews.jsx'));
 const Marketing = lazy(() => import('./pages/Marketing.jsx'));
 const OnlineOrders = lazy(() => import('./pages/OnlineOrders.jsx'));
 import PublicPortal from './pages/PublicPortal.jsx';
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="history" element={<SalesHistory />} />
         <Route path="debtors" element={<Debtors />} />
         <Route path="menu" element={<Menu />} />
+        <Route path="reviews" element={<Reviews />} />
         <Route path="marketing" element={<Marketing />} />
         <Route path="stock" element={<Stock />} />
         <Route path="expenses" element={<Expenses />} />

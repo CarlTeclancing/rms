@@ -16,6 +16,7 @@ import {
   Settings,
   ShoppingBag,
   ShoppingCart,
+  Star,
   Users
 } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
@@ -33,6 +34,7 @@ const navItems = [
   { to: '/stock', label: 'Stock', icon: Boxes, permissions: ['stock:write'] },
   { to: '/expenses', label: 'Expenses', icon: ReceiptText, permissions: ['expenses:read', 'expenses:write'] },
   { to: '/menu', label: 'Menu', icon: ChefHat, permissions: ['menu:write'] },
+  { to: '/reviews', label: 'Reviews', icon: Star, permissions: ['menu:write'] },
   { to: '/reports', label: 'Reports', icon: BarChart3, permissions: ['reports:read'] },
   { to: '/business-intelligence', label: 'BI', icon: LineChart, permissions: ['reports:read'] },
   { to: '/promotions', label: 'Promotions', icon: Megaphone, permissions: ['promotions:read', 'promotions:write'] },

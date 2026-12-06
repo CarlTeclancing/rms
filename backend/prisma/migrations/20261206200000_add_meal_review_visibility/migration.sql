@@ -1,0 +1,2 @@
+ALTER TABLE "MealReview"
+ADD COLUMN "isVisible" BOOLEAN NOT NULL DEFAULT true;

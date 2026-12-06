@@ -11,6 +11,7 @@ import { emitOrderUpdate } from '../services/realtime.service.js';
 const menuInclude = {
   category: true,
   reviews: {
+    where: { isVisible: true },
     orderBy: { createdAt: 'desc' },
     take: 3,
     select: {
@@ -22,7 +23,7 @@ const menuInclude = {
       createdAt: true
     }
   },
-  _count: { select: { reviews: true } }
+  _count: { select: { reviews: { where: { isVisible: true } } } }
 };
 const orderTransactionOptions = { maxWait: 10000, timeout: 20000 };
 const cleanPhone = (phone = '') => String(phone).replace(/\s+/g, '').trim();
@@ -179,7 +180,7 @@ export const publicMenu = asyncHandler(async (_req, res) => {
   const reviewStats = items.length
     ? await prisma.mealReview.groupBy({
         by: ['menuItemId'],
-        where: { menuItemId: { in: items.map((item) => item.id) } },
+        where: { menuItemId: { in: items.map((item) => item.id) }, isVisible: true },
         _avg: { rating: true },
         _count: { _all: true }
       })
@@ -233,7 +234,7 @@ export const recordPublicMealView = asyncHandler(async (req, res) => {
 
 export const listMealReviews = asyncHandler(async (req, res) => {
   const reviews = await prisma.mealReview.findMany({
-    where: { menuItemId: req.params.menuItemId },
+    where: { menuItemId: req.params.menuItemId, isVisible: true },
     orderBy: { createdAt: 'desc' },
     take: 100,
     select: {

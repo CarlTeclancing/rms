@@ -7,6 +7,16 @@ const include = {
   category: true,
   recipeIngredients: { include: { ingredient: true } }
 };
+const mealReviewAdminSelect = {
+  id: true,
+  menuItemId: true,
+  customerName: true,
+  rating: true,
+  comment: true,
+  isVisible: true,
+  createdAt: true,
+  menuItem: { select: { id: true, name: true } }
+};
 
 export const listMenuItems = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
@@ -104,6 +114,33 @@ export const updateMenuCategory = asyncHandler(async (req, res) => {
 
 export const listIngredients = asyncHandler(async (_req, res) => {
   res.json(await prisma.ingredient.findMany({ orderBy: { name: 'asc' } }));
+});
+
+export const listMealReviews = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getPagination(req.query);
+  const [items, total] = await Promise.all([
+    prisma.mealReview.findMany({
+      select: mealReviewAdminSelect,
+      skip,
+      take: limit,
+      orderBy: { createdAt: 'desc' }
+    }),
+    prisma.mealReview.count()
+  ]);
+  res.json(paginatedResponse(items, total, page, limit));
+});
+
+export const updateMealReviewVisibility = asyncHandler(async (req, res) => {
+  const result = await prisma.mealReview.updateMany({
+    where: { id: req.params.id },
+    data: { isVisible: req.body.isVisible }
+  });
+  if (!result.count) throw new ApiError(404, 'Review not found');
+  const review = await prisma.mealReview.findUnique({
+    where: { id: req.params.id },
+    select: mealReviewAdminSelect
+  });
+  res.json(review);
 });
 
 export const ensureMenuItem = async (id) => {
