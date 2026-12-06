@@ -1,3 +1,4 @@
+import { homeCategoryPresentation } from '../../../shared/homeFeed.js';
 import { groupMealsByCategory } from '../../../shared/mealCategories.js';
 import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
 import { BuyerSkeleton } from '../components/BuyerSkeleton.jsx';
@@ -622,17 +623,18 @@ function PriceRows({ subtotal, deliveryFee, serviceFee = 0, total, showService =
   );
 }
 
-function MealCard({ item, favorite, onFavorite, onOpen, onAdd, onShare }) {
-  return <article className="buyer-meal-card">
+function MealCard({ item, favorite, onFavorite, onOpen, onAdd, onShare, badge, highlighted, feed = false }) {
+  return <article className={`buyer-meal-card ${highlighted ? 'buyer-meal-highlight' : ''}`}>
     <div className="buyer-meal-image">
       <button onClick={() => onOpen(item)} aria-label={`View ${item.name}`}><img src={item.imageUrl || fallbackImage} alt={item.name} loading="lazy" /></button>
       <button className="buyer-meal-share" onClick={() => onShare(item)} aria-label={`Share ${item.name}`}><Share2 size={18} /></button>
       <button className="favorite" onClick={() => onFavorite(item.id)} aria-label={favorite ? 'Remove from favourites' : 'Save favourite'} aria-pressed={favorite}><Heart size={20} fill={favorite ? 'currentColor' : 'none'} /></button>
     </div>
-    <div className="buyer-meal-body"><button className="text-left" onClick={() => onOpen(item)}><h3>{item.name}</h3></button><p>{item.category?.name}</p>
+    <div className="buyer-meal-body">{badge && <span className="buyer-feed-badge">{badge}</span>}<button className="text-left" onClick={() => onOpen(item)}><h3>{item.name}</h3></button><p>{item.category?.name}</p>
       {Number(item.averageRating) > 0 && <p className="buyer-meal-rating"><Star size={13} aria-hidden="true" /> {Number(item.averageRating).toFixed(1)} ? {item.reviewCount || item._count?.reviews || 0} reviews</p>}
       {item.isAvailable === false && <p>Currently unavailable</p>}
       <div className="buyer-meal-footer"><strong>{fcfa(item.price)}</strong><button disabled={item.isAvailable === false} onClick={() => mealVariations(item).length ? onOpen(item) : onAdd(item)} aria-label={`Add ${item.name} to cart`}><Plus size={20} /></button></div>
+      {feed && item.isAvailable !== false && <button className="buyer-feed-order" onClick={() => onOpen(item)}>Order now <ChevronRight size={16} /></button>}
     </div>
   </article>;
 }
@@ -2074,6 +2076,15 @@ export default function PublicPortal() {
     </div>
   );
 
+  const renderHomeMeals = (list) => groupMealsByCategory(list).map((category, index) => (
+    <section key={category.name} className="buyer-feed-section">
+      <div className="buyer-feed-heading"><h2>{category.name}</h2><span>{category.items.length} meals{category.items.length > 1 && index % 2 === 0 ? ' - Scroll to explore' : ''}</span></div>
+      <div className={index % 2 === 0 ? 'buyer-feed-rail' : 'buyer-feed-mosaic'} tabIndex={index % 2 === 0 ? 0 : undefined} role="region" aria-label={category.name}>
+        {homeCategoryPresentation(category.items).map(({ item, badge, highlighted }) => <MealCard key={item.id} item={item} badge={badge} highlighted={highlighted} feed favorite={favorites.includes(item.id)} onFavorite={toggleFavorite} onOpen={openMealDetail} onAdd={add} onShare={shareMeal} />)}
+      </div>
+    </section>
+  ));
+
   const renderGroupedMeals = (list) => {
     return groupMealsByCategory(list).map(({ name, items: meals }) => <section key={name} className="mb-6">
       <div className="mb-3 flex items-center justify-between gap-3"><h2>{name}</h2><span className="text-xs text-[#717680]">{meals.length}</span></div>
@@ -2189,7 +2200,7 @@ export default function PublicPortal() {
                     <span className="text-sm text-[#717680]">{filteredItems.length} meals</span>
                   </div>
                   <div>
-                    {filteredItems.length ? renderGroupedMeals(filteredItems) : <div className="rounded-3xl bg-white p-8 text-center font-semibold text-stone-500 shadow-md">{items.length ? 'No meals match your search.' : 'No meals are available yet.'}</div>}
+                    {filteredItems.length ? renderHomeMeals(filteredItems) : <div className="rounded-3xl bg-white p-8 text-center font-semibold text-stone-500 shadow-md">{items.length ? 'No meals match your search.' : 'No meals are available yet.'}</div>}
                   </div>
                 </section>
 
