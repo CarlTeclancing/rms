@@ -433,20 +433,21 @@ function MealCard({ item, favorite, onOpen, onFavorite, onShare, badge, highligh
   const onAdd = useContext(CartActionsContext);
   return (
     <Pressable style={[styles.mealCard, highlighted && { borderColor: '#e9af59', backgroundColor: '#fffcf6' }, cardStyle]} onPress={() => onOpen(item)}>
-      <Image source={imageSource(item.imageUrl, fallbackImage)} style={styles.mealImage} />
+      <Image source={imageSource(item.imageUrl, fallbackImage)} style={[styles.mealImage, feed && { height: 116, aspectRatio: undefined }]} />
       <Pressable style={styles.favoriteButton} accessibilityLabel="Toggle favourite" onPress={(event) => { event.stopPropagation(); onFavorite(item.id); }}>
         <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={18} color={favorite ? brandRed : '#666'} />
       </Pressable>
-      <View style={styles.mealBody}>
+      <View style={[styles.mealBody, feed && { padding: 10, flex: 1 }]}>
         {badge ? <Text style={styles.feedBadge}>{badge}</Text> : null}
-        <Text style={styles.mealName} numberOfLines={2}>{item.name}</Text>
-        <Text style={styles.mealMeta}>{item.category?.name || 'Kitchen'}</Text>
+        <Text style={[styles.mealName, feed && { fontSize: 14, lineHeight: 20, minHeight: 40 }]} numberOfLines={2}>{item.name}</Text>
+        {!feed && <Text style={styles.mealMeta}>{item.category?.name || 'Kitchen'}</Text>}
         {feed && item.isAvailable === false ? <Text style={styles.mealMeta}>Currently unavailable</Text> : null}
-        {feed && item.isAvailable !== false ? <Pressable style={styles.feedOrder} accessibilityLabel={`Order ${item.name}`} onPress={event => { event.stopPropagation(); onOpen(item); }}><Text style={styles.feedOrderText}>Order now</Text></Pressable> : null}
-        <View style={styles.mealFooter}>
+
+        <View style={[styles.mealFooter, feed && { marginTop: 6 }]}>
           <Text style={styles.mealPrice}>{formatMoney(item.price)}</Text>
-          <Pressable style={styles.addCircle} accessibilityLabel={`Add ${item.name} to cart`} disabled={item.isAvailable === false} onPress={(event) => { event.stopPropagation(); mealVariations(item).length || !onAdd ? onOpen(item) : onAdd(item); }}><Ionicons name="add" size={20} color="#fff" /></Pressable>
+          {!feed && <Pressable style={styles.addCircle} accessibilityLabel={`Add ${item.name} to cart`} disabled={item.isAvailable === false} onPress={(event) => { event.stopPropagation(); mealVariations(item).length || !onAdd ? onOpen(item) : onAdd(item); }}><Ionicons name="add" size={20} color="#fff" /></Pressable>}
         </View>
+        {feed && item.isAvailable !== false ? <Pressable style={styles.feedOrder} accessibilityLabel={`Order ${item.name}`} onPress={event => { event.stopPropagation(); onOpen(item); }}><Text style={styles.feedOrderText}>Order now</Text></Pressable> : null}
       </View>
     </Pressable>
   );
@@ -2590,11 +2591,11 @@ function MealsView({ title, items, favorites, onOpen, onFavorite, onShare, langu
 function HomeCategorySection({ category, index, favorites, onOpen, onFavorite, onShare }) {
   const { width } = useWindowDimensions();
   const horizontal = index % 2 === 0;
-  const cards = homeCategoryPresentation(category.items).map(({ item, badge, highlighted }) => <MealCard key={item.id} item={item} badge={badge} highlighted={highlighted} feed cardStyle={horizontal ? { width: Math.min(width * (highlighted ? 0.78 : 0.65), highlighted ? 340 : 270) } : highlighted ? { width: '100%' } : undefined} favorite={favorites.includes(item.id)} onOpen={onOpen} onFavorite={onFavorite} onShare={onShare} />);
+  const cards = homeCategoryPresentation(category.items).map(({ item, badge, highlighted }) => <MealCard key={item.id} item={item} badge={badge} highlighted={highlighted} feed cardStyle={horizontal ? { width: Math.min(width * (highlighted ? 0.50 : 0.46), highlighted ? 224 : 208) } : { width: width < 350 ? '100%' : '48%' }} favorite={favorites.includes(item.id)} onOpen={onOpen} onFavorite={onFavorite} onShare={onShare} />);
   return <View style={styles.categorySection}>
     <View style={styles.sectionHeaderRow}><Text style={styles.categoryTitle}>{category.name}</Text><Text style={styles.sectionCount}>{category.items.length} meals</Text></View>
     {horizontal && category.items.length > 1 ? <Text style={styles.mealMeta}>Swipe to explore</Text> : null}
-    {horizontal ? <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ gap: 14, paddingVertical: 12 }} decelerationRate="fast">{cards}</ScrollView> : <View style={styles.mealGrid}>{cards}</View>}
+    {horizontal ? <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ gap: 10, paddingVertical: 8, alignItems: 'stretch' }} decelerationRate="fast">{cards}</ScrollView> : <View style={styles.mealGrid}>{cards}</View>}
   </View>;
 }
 
@@ -3659,8 +3660,8 @@ appliedFilterRow: {
   featuredMealBody: { padding: 8, gap: 3 },
   categorySection: { marginTop: 18 },
   categoryTitle: { color: '#171B25', fontSize: 19, fontWeight: '600' },
-  feedBadge: { alignSelf: 'flex-start', backgroundColor: '#fff0db', color: '#804000', borderRadius: 8, padding: 6, fontSize: 11, fontWeight: '700', marginBottom: 8 },
-  feedOrder: { backgroundColor: brandRed, borderRadius: 10, padding: 10, marginVertical: 10, alignItems: 'center' },
+  feedBadge: { alignSelf: 'flex-start', backgroundColor: '#fff0db', color: '#804000', borderRadius: 8, padding: 4, fontSize: 10, fontWeight: '700', marginBottom: 6 },
+  feedOrder: { backgroundColor: brandRed, borderRadius: 10, padding: 8, minHeight: 44, marginTop: 8, alignItems: 'center', justifyContent: 'center' },
   feedOrderText: { color: '#fff', fontWeight: '700' },
   mealGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   mealCard: { width: '48%', borderRadius: 16, backgroundColor: '#fff', overflow: 'hidden', borderWidth: 1, borderColor: '#E5E7EB' },

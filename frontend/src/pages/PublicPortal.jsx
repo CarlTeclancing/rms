@@ -630,10 +630,10 @@ function MealCard({ item, favorite, onFavorite, onOpen, onAdd, onShare, badge, h
       <button className="buyer-meal-share" onClick={() => onShare(item)} aria-label={`Share ${item.name}`}><Share2 size={18} /></button>
       <button className="favorite" onClick={() => onFavorite(item.id)} aria-label={favorite ? 'Remove from favourites' : 'Save favourite'} aria-pressed={favorite}><Heart size={20} fill={favorite ? 'currentColor' : 'none'} /></button>
     </div>
-    <div className="buyer-meal-body">{badge && <span className="buyer-feed-badge">{badge}</span>}<button className="text-left" onClick={() => onOpen(item)}><h3>{item.name}</h3></button><p>{item.category?.name}</p>
+    <div className="buyer-meal-body">{badge && <span className="buyer-feed-badge">{badge}</span>}<button className="text-left" onClick={() => onOpen(item)}><h3>{item.name}</h3></button>{!feed && <p>{item.category?.name}</p>}
       {Number(item.averageRating) > 0 && <p className="buyer-meal-rating"><Star size={13} aria-hidden="true" /> {Number(item.averageRating).toFixed(1)} ? {item.reviewCount || item._count?.reviews || 0} reviews</p>}
       {item.isAvailable === false && <p>Currently unavailable</p>}
-      <div className="buyer-meal-footer"><strong>{fcfa(item.price)}</strong><button disabled={item.isAvailable === false} onClick={() => mealVariations(item).length ? onOpen(item) : onAdd(item)} aria-label={`Add ${item.name} to cart`}><Plus size={20} /></button></div>
+      <div className="buyer-meal-footer"><strong>{fcfa(item.price)}</strong>{!feed && <button disabled={item.isAvailable === false} onClick={() => mealVariations(item).length ? onOpen(item) : onAdd(item)} aria-label={`Add ${item.name} to cart`}><Plus size={20} /></button>}</div>
       {feed && item.isAvailable !== false && <button className="buyer-feed-order" onClick={() => onOpen(item)}>Order now <ChevronRight size={16} /></button>}
     </div>
   </article>;
