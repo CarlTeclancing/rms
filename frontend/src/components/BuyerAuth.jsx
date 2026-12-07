@@ -106,7 +106,6 @@ export default function BuyerAuth({ form, saving, onChange, onRegister, onLogin,
           <p>Use the name and phone number on your account. No password required.</p>
           {field('name', 'Full name', 'text', true, 'name')}
           {field('phone', 'Phone number', 'tel', true, 'tel', true)}
-          <p>{PHONE_MESSAGE}</p>
           <button className="buyer-button primary" disabled={!validLogin || saving} type="submit">{saving ? 'Logging in…' : 'Log in'}</button>
           <p className="buyer-auth-switch">New to ChopASAP? <button type="button" onClick={() => { setRegistrationStep(1); setScreen('register'); }}>Create an account</button></p>
         </>}

@@ -1,4 +1,4 @@
-import { isCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
+import { isCameroonPhone, normalizeCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
 import { customerSession } from '../middleware/customerSession.js';
 import { Router } from 'express';
 import { body } from 'express-validator';
@@ -60,7 +60,7 @@ router.post('/public/customers/register', [
   body('referralCode').optional().isString(),
   validate
 ], registerPublicCustomer);
-router.post('/public/customers/session', [body('name').trim().isLength({ min: 2 }), body('phone').custom(isCameroonPhone).withMessage(PHONE_MESSAGE), validate], loginPublicCustomer);
+router.post('/public/customers/session', [body('name').trim().isLength({ min: 2 }), body('phone').custom(value => Boolean(normalizeCameroonPhone(value))).withMessage(PHONE_MESSAGE), validate], loginPublicCustomer);
 router.get('/public/customers/:id', customerSession, getPublicCustomer);
 router.put('/public/customers/:id', customerSession, [body('phone').optional().custom(isCameroonPhone).withMessage(PHONE_MESSAGE), body('region').optional().isString(), body('city').optional().isString(), validate], updatePublicCustomer);
 router.get('/public/customers/:id/orders', customerSession, listPublicCustomerOrders);

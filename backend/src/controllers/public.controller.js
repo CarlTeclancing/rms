@@ -1,3 +1,4 @@
+import { findCustomerForLogin } from '../services/customerLogin.service.js';
 import { getLoyaltyStatus, reserveLoyalty, settleOrderLoyalty, lockOrderForStatus } from '../services/loyalty.service.js';
 import { signCustomerSession } from '../middleware/customerSession.js';
 import { validateOrderInput, orderIdentity, configuredDeliveryFee } from '../services/orderValidation.service.js';
@@ -37,7 +38,6 @@ const normalizeCameroonPhone = (phone = '') => {
       : digits;
   return /^6\d{8}$/.test(localPhone) ? localPhone : '';
 };
-const normalizeCustomerName = (name = '') => String(name).trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 const cleanReferralCode = (code = '') => String(code).replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 24);
 const cleanAgentCode = (code = '') => String(code).replace(/[^a-z0-9-]/gi, '').toUpperCase().slice(0, 24);
 const deliveryStatusCopy = {
@@ -484,13 +484,7 @@ export const registerPublicCustomer = asyncHandler(async (req, res) => {
 });
 
 export const loginPublicCustomer = asyncHandler(async (req, res) => {
-  const phone = cleanPhone(req.body.phone);
-  const matches = await findCustomersByCameroonPhone(prisma, phone);
-  const matchingCustomers = matches.filter((customer) => normalizeCustomerName(customer.name) === normalizeCustomerName(req.body.name));
-  if (matchingCustomers.length !== 1) {
-    throw new ApiError(401, 'Name or phone number does not match an account. Create an account if you are new.');
-  }
-  const [customer] = matchingCustomers;
+  const customer = await findCustomerForLogin(prisma, req.body);
 
   const orderCount = await prisma.onlineOrder.count({
     where: { OR: [{ customerId: customer.id }, { customerPhone: customer.phone }] }
