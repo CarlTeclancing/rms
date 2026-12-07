@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { PageHeader } from '../components/PageHeader.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
+import { apiBaseUrl } from '../services/api.js';
 
 export default function Settings() {
   const { settings, updateSettings, loading } = useSettings();
@@ -27,7 +28,7 @@ export default function Settings() {
   };
 
   const systemSettings = [
-    { title: 'API base URL', value: import.meta.env.VITE_API_URL || 'http://localhost:5001/api', icon: Database },
+    { title: 'API base URL', value: apiBaseUrl, icon: Database },
     { title: 'Authentication', value: 'JWT bearer tokens with role permissions', icon: KeyRound },
     { title: 'File storage', value: 'Cloudinary receipt uploads', icon: Cloud },
     { title: 'Security', value: 'Helmet, rate limits, bcrypt, validation, protected routes', icon: ShieldCheck }
