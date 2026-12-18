@@ -4,7 +4,7 @@ import { collectCustomerNotifications, pageCustomerNotifications } from '../../s
 
 const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL;
 const productionApiUrl = 'https://rms-ruddy-nine.vercel.app/api';
-const localApiUrl = 'http://localhost:5001/api';
+const localApiUrl = 'http://localhost:5000/api';
 
 function getExpoHost() {
   const hostUri =
@@ -20,7 +20,7 @@ function isLocalApiUrl(url) {
 }
 
 function updateLocalApiPort(url) {
-  return url.replace(/:5000(?=\/|$)/, ':5001');
+  return url.replace(/:5000(?=\/|$)/, ':5000');
 }
 
 function getApiUrl() {
@@ -34,7 +34,7 @@ function getApiUrl() {
     }
 
     if (expoHost) {
-      return `http://${expoHost}:5001/api`;
+      return `http://${expoHost}:5000/api`;
     }
   }
 
@@ -47,7 +47,7 @@ function getApiUrl() {
   }
 
   if (expoHost) {
-    return `http://${expoHost}:5001/api`;
+    return `http://${expoHost}:5000/api`;
   }
 
   if (Platform.OS === 'android') {

@@ -141,8 +141,8 @@ const defaultSplashProducts = [
 const splashProductsStorageKey = 'chopasap_splash_products';
 const tabs = [
   { id: 'home', label: { en: 'Home', fr: 'Accueil' }, icon: Home },
-  { id: 'meals', label: { en: 'Meals', fr: 'Repas' }, icon: Utensils },
   { id: 'cart', label: { en: 'Cart', fr: 'Panier' }, icon: ShoppingBag },
+  { id: 'subscription', label: { en: 'Subscription', fr: 'Abonnement' }, icon: '/icons/subscription-icon.png' },
   { id: 'orders', label: { en: 'Orders', fr: 'Commandes' }, icon: ClipboardList },
   { id: 'profile', label: { en: 'Account', fr: 'Compte' }, icon: User }
 ];
@@ -440,7 +440,17 @@ function TabButton({ tab, active, onClick, desktop = false, language = 'en', bad
       aria-current={active ? 'page' : undefined}
     >
       <span className="relative">
-        <Icon size={desktop ? 20 : 21} fill={tab.id === 'favorites' && active ? 'currentColor' : 'none'} />
+        {typeof Icon === 'string' ? (
+          <img
+            src={Icon}
+            alt=""
+            aria-hidden="true"
+            className={clsx('object-contain', active ? 'opacity-100' : 'opacity-55')}
+            style={{ width: desktop ? 20 : 21, height: desktop ? 20 : 21 }}
+          />
+        ) : (
+          <Icon size={desktop ? 20 : 21} fill={tab.id === 'favorites' && active ? 'currentColor' : 'none'} />
+        )}
         {badge ? (
           <span className="absolute -right-2 -top-2 grid h-4 min-w-4 animate-pulse place-items-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-black leading-none text-white ring-2 ring-white">
             {badge}

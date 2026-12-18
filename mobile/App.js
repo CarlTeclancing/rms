@@ -46,6 +46,7 @@ import LoyaltyCard from './src/LoyaltyCard';
 const CartActionsContext = createContext(null);
 const logo = require('./assets/chopasap-logo.png');
 const fallbackImage = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80';
+const subscriptionIcon = require('./assets/icons/subscription-icon.png');
 const portalUrl = process.env.EXPO_PUBLIC_PORTAL_URL || 'https://www.app.chopasap.com';
 const brandRed = tokens.colors.primary;
 const customerKey = 'chopasap_mobile_customer';
@@ -3414,8 +3415,8 @@ function PromotionModal({ visible, language, form, setForm, saving, onPickImage,
 function BottomTabs({ tab, setTab, language, activeOrderCount = 0, cartCount = 0, pulse }) {
   const tabs = [
     ['home', 'home-outline', t(language, 'home')],
-    ['meals', 'restaurant-outline', t(language, 'meals')],
     ['cart', 'bag-outline', 'Cart'],
+    ['subscription', subscriptionIcon, 'Subscription'],
     ['orders', 'receipt-outline', t(language, 'orders')],
     ['account', 'person-outline', 'Account']
   ];
@@ -3424,7 +3425,15 @@ function BottomTabs({ tab, setTab, language, activeOrderCount = 0, cartCount = 0
       {tabs.map(([id, icon, label]) => (
         <Pressable key={id} style={styles.tabButton} onPress={() => setTab(id)}>
           <View>
-            <Ionicons name={icon} size={21} color={tab === id ? brandRed : '#42495a'} />
+            {id === 'subscription' ? (
+              <Image
+                source={icon}
+                style={[styles.subscriptionTabIcon, { opacity: tab === id ? 1 : 0.55 }]}
+                resizeMode="contain"
+              />
+            ) : (
+              <Ionicons name={icon} size={21} color={tab === id ? brandRed : '#42495a'} />
+            )}
             {(id === 'orders' && activeOrderCount) || (id === 'cart' && cartCount) ? (
               <Animated.View style={[styles.activeOrderTabBadge, { opacity: pulse || 1 }]}>
                 <Text style={styles.activeOrderTabText}>{id === 'cart' ? cartCount : activeOrderCount}</Text>
@@ -4028,6 +4037,7 @@ appliedFilterRow: {
   tabButton: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   tabText: { fontSize: 12, color: '#42495a', fontWeight: '600' },
   tabTextActive: { color: brandRed },
+  subscriptionTabIcon: { width: 21, height: 21 },
   activeOrderTabBadge: { position: 'absolute', top: -8, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: brandRed, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   activeOrderTabText: { color: '#fff', fontSize: 12, fontWeight: '600' },
   rewardFab: { position: 'absolute', right: 18, bottom: 92, width: 56, height: 56, borderRadius: 28, backgroundColor: brandRed, alignItems: 'center', justifyContent: 'center', shadowColor: brandRed, shadowOpacity: 0.28, shadowRadius: 18, elevation: 8 },
