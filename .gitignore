@@ -5,6 +5,7 @@ dist
 coverage
 *.log
 .expo/
+.history/
 *.jks
 *.keystore
 !mobile/android/app/debug.keystore

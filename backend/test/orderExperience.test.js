@@ -42,7 +42,7 @@ test('loyalty pricing caps the monthly meal reward and applies points at one FCF
   });
 });
 
-test('popular meal sections scale visible counts and avoid duplicate meals', () => {
+test('popular meal sections show actual counts and avoid duplicate meals', () => {
   const meals = Array.from({ length: 10 }, (_, index) => ({
     id: `meal-${index}`,
     name: `Meal ${index}`,
@@ -56,7 +56,7 @@ test('popular meal sections scale visible counts and avoid duplicate meals', () 
   assert.equal(mostOrdered.some((meal) => mostViewed.some((viewed) => viewed.id === meal.id)), false);
   assert.equal(mostOrdered[0].id, 'meal-9');
   assert.equal(mostViewed[0].id, 'meal-0');
-  assert.deepEqual([0, null, 'invalid', 2].map(displayedPopularityCount), [10, 10, 10, 20]);
+  assert.deepEqual([0, null, 'invalid', 2].map(displayedPopularityCount), [0, 0, 0, 2]);
 });
 
 test('legacy order notifications are deduplicated and paginated by six', () => {
@@ -174,13 +174,15 @@ test('customer login requires an existing matching name and phone', async () => 
   const { loginPublicCustomer } = await import('../src/controllers/public.controller.js');
   const customer = { id: 'customer-login', name: 'Chantal Buyer', phone: '+237600000003', points: 0 };
   const originals = {
+    queryRaw: prisma.$queryRaw,
     findCustomer: prisma.customer.findUnique,
     findCustomers: prisma.customer.findMany,
     countOrders: prisma.onlineOrder.count,
     loyaltyMonth: prisma.customerLoyaltyMonth.findUnique
   };
   prisma.customer.findUnique = async () => null;
-  prisma.customer.findMany = async ({ where }) => where.phone.endsWith === '600000003' ? [customer] : [];
+  prisma.$queryRaw = async (_strings, ...phones) => phones.includes('600000003') ? [{ id: customer.id }] : [];
+  prisma.customer.findMany = async ({ where }) => where.id.in.includes(customer.id) ? [customer] : [];
   prisma.onlineOrder.count = async () => 0;
   prisma.customerLoyaltyMonth.findUnique = async () => null;
   const invoke = name => new Promise((resolve, reject) => loginPublicCustomer(
@@ -200,6 +202,7 @@ test('customer login requires an existing matching name and phone', async () => 
       reject
     )), { statusCode: 401 });
   } finally {
+    prisma.$queryRaw = originals.queryRaw;
     prisma.customer.findUnique = originals.findCustomer;
     prisma.customer.findMany = originals.findCustomers;
     prisma.onlineOrder.count = originals.countOrders;

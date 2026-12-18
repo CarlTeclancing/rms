@@ -93,6 +93,21 @@ Frontend: `http://localhost:5173`
 
 Backend: `http://localhost:5001`
 
+Start the mobile development server separately with `npm start --prefix mobile`.
+The mobile development build uses the Expo host on port `5001`; a physical phone
+must be on the same network as the backend computer. Allow port `5001` through
+the local firewall if necessary. Production mobile builds use `EXPO_PUBLIC_API_URL`.
+Set `VITE_API_URL` for production web builds and list browser origins in the
+backend's comma-separated `FRONTEND_URL` setting (used by HTTP and Socket.IO).
+
+Run backend tests with `npm test --prefix backend`. Before deploying the delivery
+operations changes, verify database connectivity and migration status with
+`npx prisma migrate status` from `backend/`. Apply reviewed production migrations
+using `npx prisma migrate deploy`, and generate the client with `npm run build`
+from `backend/`. The `/health` endpoint reports process health, not database readiness.
+Subscription navigation currently displays an availability message; subscription
+purchasing and fulfillment are not implemented.
+
 ## Default Login
 
 - Email: `admin@restaurant.test`

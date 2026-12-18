@@ -141,8 +141,8 @@ const defaultSplashProducts = [
 const splashProductsStorageKey = 'chopasap_splash_products';
 const tabs = [
   { id: 'home', label: { en: 'Home', fr: 'Accueil' }, icon: Home },
-  { id: 'meals', label: { en: 'Meals', fr: 'Repas' }, icon: Utensils },
   { id: 'cart', label: { en: 'Cart', fr: 'Panier' }, icon: ShoppingBag },
+  { id: 'subscription', label: { en: 'Subscription', fr: 'Abonnement' }, icon: '/icons/subscription-icon.png' },
   { id: 'orders', label: { en: 'Orders', fr: 'Commandes' }, icon: ClipboardList },
   { id: 'profile', label: { en: 'Account', fr: 'Compte' }, icon: User }
 ];
@@ -440,7 +440,17 @@ function TabButton({ tab, active, onClick, desktop = false, language = 'en', bad
       aria-current={active ? 'page' : undefined}
     >
       <span className="relative">
-        <Icon size={desktop ? 20 : 21} fill={tab.id === 'favorites' && active ? 'currentColor' : 'none'} />
+        {typeof Icon === 'string' ? (
+          <img
+            src={Icon}
+            alt=""
+            aria-hidden="true"
+            className={clsx('object-contain', active ? 'opacity-100' : 'opacity-55')}
+            style={{ width: desktop ? 20 : 21, height: desktop ? 20 : 21 }}
+          />
+        ) : (
+          <Icon size={desktop ? 20 : 21} fill={tab.id === 'favorites' && active ? 'currentColor' : 'none'} />
+        )}
         {badge ? (
           <span className="absolute -right-2 -top-2 grid h-4 min-w-4 animate-pulse place-items-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-black leading-none text-white ring-2 ring-white">
             {badge}
@@ -1647,8 +1657,13 @@ export default function PublicPortal() {
   useEffect(() => {
     const socket = socketRef.current;
     if (!socket || !selectedOrder?.id) return undefined;
-    socket.emit('order:join', { id: selectedOrder.id, token: customer?.sessionToken });
-    return () => socket.emit('order:leave', selectedOrder.id);
+    const joinOrder = () => socket.emit('order:join', { id: selectedOrder.id, token: customer?.sessionToken });
+    socket.on('connect', joinOrder);
+    if (socket.connected) joinOrder();
+    return () => {
+      socket.off('connect', joinOrder);
+      socket.emit('order:leave', selectedOrder.id);
+    };
   }, [selectedOrder?.id, customer?.sessionToken]);
 
   useEffect(() => {
@@ -2340,6 +2355,7 @@ export default function PublicPortal() {
               </section>
             ) : null}
 
+            {activeTab === 'subscription' ? <section className="rounded-2xl bg-white p-6"><h2 className="text-xl font-bold">{language === 'fr' ? 'Abonnement' : 'Subscription'}</h2><p className="mt-2 text-stone-600">{language === 'fr' ? 'Les abonnements repas ne sont pas encore disponibles.' : 'Meal subscriptions are not available yet.'}</p></section> : null}
             {activeTab === 'meals' ? (
               <section>
                 <h1 className="text-2xl font-black">Meals</h1>

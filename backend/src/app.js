@@ -1,3 +1,4 @@
+import { isAllowedOrigin } from './config/origins.js';
 import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
@@ -24,19 +25,6 @@ import { openApiSpec } from './docs/openapi.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
 export const app = express();
-const allowedOrigins = env.frontendUrl.split(',').map((origin) => origin.trim()).filter(Boolean);
-const isAllowedOrigin = (origin) => {
-  if (!origin) return true;
-  if (allowedOrigins.includes(origin)) return true;
-
-  try {
-    const hostname = new URL(origin).hostname;
-    return hostname === 'app.chopasap.com' || hostname === 'www.app.chopasap.com' || hostname.endsWith('.vercel.app');
-  } catch {
-    return false;
-  }
-};
-
 app.use(helmet());
 app.use(cors({
   origin(origin, callback) {
