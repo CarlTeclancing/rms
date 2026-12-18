@@ -11,6 +11,7 @@ import { StatCard } from '../components/StatCard.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { apiBaseUrl, endpoints } from '../services/api.js';
 import { currency } from '../utils/format.js';
+import DeliveryOperations from '../components/DeliveryOperations.jsx';
 
 const statuses = ['PENDING', 'ACCEPTED', 'PREPARING', 'READY', 'DRIVER_ASSIGNED', 'DRIVER_TO_RESTAURANT', 'DRIVER_ARRIVED', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'DRIVER_NEARBY', 'DELIVERED', 'CANCELLED'];
 
@@ -51,6 +52,7 @@ export default function OnlineOrders() {
 
   useEffect(() => {
     const socket = io(apiBaseUrl.replace(/\/api\/?$/, ''), { transports: ['websocket'], reconnection: true });
+    socket.on('connect', () => socket.emit('dispatch:join', { token: localStorage.getItem('rms_token') }));
     socket.on('dispatch:order-updated', (order) => {
       if (order.status === 'PENDING') toast.success(`Incoming order ${order.orderNo}`);
       refetch();
@@ -111,7 +113,8 @@ export default function OnlineOrders() {
     event.preventDefault();
     setUpdatingId('agent');
     try {
-      await endpoints.createDeliveryAgent(agentForm);
+      const { data: invitation } = await endpoints.createDeliveryAgent(agentForm);
+      window.alert(`Activation code for ${invitation.agent.name}: ${invitation.activationCode}\nExpires: ${new Date(invitation.expiresAt).toLocaleString()}\nProvide this code privately. It will not be shown again.`);
       toast.success('Delivery agent added');
       setAgentForm({ code: '', name: '', phone: '', vehicleInfo: '', photoUrl: '' });
       refetchAgents();
@@ -153,6 +156,8 @@ export default function OnlineOrders() {
           </button>
         }
       />
+
+      <div className="mb-5"><DeliveryOperations /></div>
 
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
         <StatCard title="Total orders" value={orders.length} icon={ClipboardList} detail="Latest 100 portal orders" />

@@ -45,6 +45,6 @@ export async function lockOrderForStatus(tx, id, status) {
   await tx.$queryRaw`SELECT id FROM "OnlineOrder" WHERE id = ${id} FOR UPDATE`;
   const order = await tx.onlineOrder.findUnique({ where: { id } });
   if (!order) throw new ApiError(404, 'Order not found');
-  if (['DELIVERED', 'CANCELLED'].includes(order.status) && status !== order.status) throw new ApiError(422, 'Completed or cancelled orders cannot be reopened');
+  if (['DELIVERED', 'CANCELLED', 'FAILED', 'RETURNED'].includes(order.status) && status !== order.status) throw new ApiError(422, 'Closed orders cannot be reopened');
   return order;
 }

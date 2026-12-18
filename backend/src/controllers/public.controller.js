@@ -53,18 +53,20 @@ const deliveryStatusCopy = {
   DRIVER_NEARBY: ['Driver nearby', 'Your driver is nearby.'],
   DELIVERED: ['Delivered', 'Your order has been delivered.'],
   CANCELLED: ['Order cancelled', 'Your order was cancelled.']
+  ,FAILED: ['Delivery failed', 'Please contact support about your delivery.']
+  ,RETURNED: ['Package returned', 'Your package was returned to the kitchen.']
 };
 
 const trackingInclude = {
   items: { include: { menuItem: true } },
-  deliveryAgent: true,
+  deliveryAgent: { select: { id: true, code: true, name: true, phone: true, photoUrl: true, vehicleInfo: true, status: true } },
   trackingEvents: { orderBy: { createdAt: 'asc' } },
   notifications: { orderBy: { createdAt: 'desc' }, take: 6 }
 };
 
 const statusCopy = (status) => deliveryStatusCopy[status] || [String(status || 'PENDING').replaceAll('_', ' '), 'Order status updated.'];
 
-const createOrderTrackingEvent = async (tx, order, status, options = {}) => {
+export const createOrderTrackingEvent = async (tx, order, status, options = {}) => {
   const [defaultTitle, defaultMessage] = statusCopy(status);
   const title = options.title || defaultTitle;
   await tx.deliveryTrackingEvent.create({
@@ -664,11 +666,21 @@ export const updateOnlineOrderStatus = asyncHandler(async (req, res) => {
       return orderWithTracking(tx, existing.id);
     }
 
+    if (existing.deliveryAgentId && req.body.status === 'READY') {
+      await tx.onlineOrder.update({ where: { id: existing.id }, data: { kitchenReadyAt: new Date() } });
+      await createOrderTrackingEvent(tx, existing, existing.status, { title: 'Meal ready', message: 'The kitchen confirmed package readiness.', metadata: { actorId: req.user.id } });
+      await tx.notification.create({ data: { agentId: existing.deliveryAgentId, onlineOrderId: existing.id, category: 'ORDERS', title: 'Meal ready', body: 'The kitchen confirmed package readiness.', deliveredAt: new Date() } });
+      return orderWithTracking(tx, existing.id);
+    }
+    if (existing.deliveryAgentId && !['FAILED', 'RETURNED', 'CANCELLED'].includes(req.body.status)) throw new ApiError(409, 'The assigned agent must complete the delivery workflow');
+    if (existing.deliveryAgentId && !String(req.body.message || '').trim()) throw new ApiError(422, 'An administrative reason is required');
+    if (!existing.deliveryAgentId && ['DRIVER_ASSIGNED', 'DRIVER_TO_RESTAURANT', 'DRIVER_ARRIVED', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'DRIVER_NEARBY'].includes(req.body.status)) throw new ApiError(409, 'Assign an agent first');
+
     await settleOrderLoyalty(tx, existing, req.body.status);
 
     const updated = await tx.onlineOrder.update({
       where: { id: req.params.id },
-      data: { status: req.body.status },
+      data: { status: req.body.status, ...(req.body.status === 'READY' ? { kitchenReadyAt: new Date() } : {}) },
       include: trackingInclude
     });
 
@@ -725,216 +737,6 @@ export const updateOnlineOrderTracking = asyncHandler(async (req, res) => {
 
     return tx.onlineOrder.findUnique({ where: { id: req.params.id }, include: trackingInclude });
   });
-  emitOrderUpdate(order);
-  res.json(order);
-});
-
-export const listDeliveryAgents = asyncHandler(async (req, res) => {
-  const search = String(req.query.search || '').trim();
-  const agents = await prisma.deliveryAgent.findMany({
-    where: search
-      ? {
-          OR: [
-            { code: { contains: cleanAgentCode(search), mode: 'insensitive' } },
-            { name: { contains: search, mode: 'insensitive' } },
-            { phone: { contains: search, mode: 'insensitive' } }
-          ]
-        }
-      : undefined,
-    orderBy: [{ status: 'asc' }, { name: 'asc' }],
-    take: 100
-  });
-  res.json({ items: agents });
-});
-
-export const createDeliveryAgent = asyncHandler(async (req, res) => {
-  const code = cleanAgentCode(req.body.code || req.body.name);
-  if (!code) throw new ApiError(422, 'Delivery agent code is required');
-
-  const agent = await prisma.deliveryAgent.create({
-    data: {
-      code,
-      name: req.body.name,
-      phone: req.body.phone || null,
-      photoUrl: req.body.photoUrl || null,
-      vehicleInfo: req.body.vehicleInfo || null,
-      status: req.body.status || 'ONLINE'
-    }
-  });
-  res.status(201).json(agent);
-});
-
-export const assignDeliveryAgentToOrder = asyncHandler(async (req, res) => {
-  const lookup = req.body.deliveryAgentId || req.body.code || req.body.lookup || req.body.name;
-  const order = await prisma.$transaction(async (tx) => {
-    const existing = await lockOrderForStatus(tx, req.params.id, 'DRIVER_TO_RESTAURANT');
-    if (!existing) throw new ApiError(404, 'Order not found');
-    if (['DELIVERED', 'CANCELLED'].includes(existing.status)) {
-      throw new ApiError(422, 'Delivered or cancelled orders cannot be assigned to a driver');
-    }
-
-    const agent = await findDeliveryAgent(tx, lookup);
-    if (!agent) throw new ApiError(404, 'Delivery agent not found. Use the exact driver code or search by name.');
-
-    const nextStatus = driverAssignmentStatuses.has(existing.status) ? 'DRIVER_ASSIGNED' : existing.status;
-    const updated = await tx.onlineOrder.update({
-      where: { id: existing.id },
-      data: {
-        ...driverSnapshot(agent),
-        status: nextStatus
-      },
-      include: trackingInclude
-    });
-    await tx.deliveryAgent.update({
-      where: { id: agent.id },
-      data: { status: 'BUSY', lastSeenAt: new Date() }
-    });
-    await createOrderTrackingEvent(tx, updated, nextStatus, {
-      message: `${agent.name} has been assigned to deliver this order.`,
-      metadata: { deliveryAgentId: agent.id, deliveryAgentCode: agent.code }
-    });
-    return orderWithTracking(tx, existing.id);
-  }, orderTransactionOptions);
-
-  emitOrderUpdate(order);
-  res.json(order);
-});
-
-export const listDriverDeliveryRequests = asyncHandler(async (req, res) => {
-  const code = cleanAgentCode(req.params.code);
-  const agent = await prisma.deliveryAgent.findUnique({ where: { code } });
-  if (!agent) throw new ApiError(404, 'Delivery agent not found');
-
-  await prisma.deliveryAgent.update({
-    where: { id: agent.id },
-    data: { status: agent.status === 'OFFLINE' ? 'ONLINE' : agent.status, lastSeenAt: new Date() }
-  });
-
-  const orders = await prisma.onlineOrder.findMany({
-    where: {
-      deliveryAgentId: agent.id,
-      status: { notIn: ['DELIVERED', 'CANCELLED'] }
-    },
-    include: trackingInclude,
-    orderBy: { createdAt: 'desc' },
-    take: 50
-  });
-
-  res.json({ agent: { ...agent, status: agent.status === 'OFFLINE' ? 'ONLINE' : agent.status }, items: orders });
-});
-
-export const acceptDriverDelivery = asyncHandler(async (req, res) => {
-  const code = cleanAgentCode(req.params.code);
-  const order = await prisma.$transaction(async (tx) => {
-    const agent = await tx.deliveryAgent.findUnique({ where: { code } });
-    if (!agent) throw new ApiError(404, 'Delivery agent not found');
-    const existing = await lockOrderForStatus(tx, req.params.id, 'DRIVER_TO_RESTAURANT');
-    if (!existing || existing.deliveryAgentId !== agent.id) throw new ApiError(404, 'Assigned delivery request not found');
-    if (['DELIVERED', 'CANCELLED'].includes(existing.status)) throw new ApiError(422, 'This delivery is already closed');
-
-    const updated = await tx.onlineOrder.update({
-      where: { id: existing.id },
-      data: {
-        ...driverSnapshot(agent),
-        status: 'DRIVER_TO_RESTAURANT',
-        driverAcceptedAt: new Date()
-      },
-      include: trackingInclude
-    });
-    await tx.deliveryAgent.update({
-      where: { id: agent.id },
-      data: { status: 'DELIVERING', lastSeenAt: new Date() }
-    });
-    await createOrderTrackingEvent(tx, updated, 'DRIVER_TO_RESTAURANT', {
-      message: `${agent.name} accepted the delivery request and is heading to the restaurant.`,
-      metadata: { deliveryAgentId: agent.id, deliveryAgentCode: agent.code }
-    });
-    return orderWithTracking(tx, existing.id);
-  }, orderTransactionOptions);
-
-  emitOrderUpdate(order);
-  res.json(order);
-});
-
-export const completeDriverDelivery = asyncHandler(async (req, res) => {
-  const code = cleanAgentCode(req.params.code);
-  const order = await prisma.$transaction(async (tx) => {
-    const agent = await tx.deliveryAgent.findUnique({ where: { code } });
-    if (!agent) throw new ApiError(404, 'Delivery agent not found');
-    const existing = await lockOrderForStatus(tx, req.params.id, 'DELIVERED');
-    if (!existing || existing.deliveryAgentId !== agent.id) throw new ApiError(404, 'Assigned delivery request not found');
-    if (existing.status === 'DELIVERED') return orderWithTracking(tx, existing.id);
-    await settleOrderLoyalty(tx, existing, 'DELIVERED');
-
-    const commission = driverCommissionFor(existing);
-    const updated = await tx.onlineOrder.update({
-      where: { id: existing.id },
-      data: {
-        status: 'DELIVERED',
-        driverDeliveredAt: new Date(),
-        driverCommission: commission,
-        trackingUpdatedAt: new Date()
-      },
-      include: trackingInclude
-    });
-    await tx.deliveryAgent.update({
-      where: { id: agent.id },
-      data: { status: 'ONLINE', lastSeenAt: new Date() }
-    });
-    await createOrderTrackingEvent(tx, updated, 'DELIVERED', {
-      message: `${agent.name} marked the order as delivered. Driver commission: ${commission}.`,
-      metadata: { deliveryAgentId: agent.id, deliveryAgentCode: agent.code, driverCommission: commission }
-    });
-    return orderWithTracking(tx, existing.id);
-  }, orderTransactionOptions);
-
-  emitOrderUpdate(order);
-  res.json(order);
-});
-
-export const updateDriverLocation = asyncHandler(async (req, res) => {
-  const code = cleanAgentCode(req.params.code);
-  const order = await prisma.$transaction(async (tx) => {
-    const agent = await tx.deliveryAgent.findUnique({ where: { code } });
-    if (!agent) throw new ApiError(404, 'Delivery agent not found');
-    const existing = await tx.onlineOrder.findUnique({ where: { id: req.params.id } });
-    if (!existing || existing.deliveryAgentId !== agent.id) throw new ApiError(404, 'Assigned delivery request not found');
-
-    const locationData = {
-      ...(req.body.latitude !== undefined ? { latitude: req.body.latitude === '' ? null : Number(req.body.latitude) } : {}),
-      ...(req.body.longitude !== undefined ? { longitude: req.body.longitude === '' ? null : Number(req.body.longitude) } : {}),
-      ...(req.body.heading !== undefined ? { heading: req.body.heading === '' ? null : Number(req.body.heading) } : {}),
-      ...(req.body.speedKph !== undefined ? { speedKph: req.body.speedKph === '' ? null : Number(req.body.speedKph) } : {}),
-      lastSeenAt: new Date()
-    };
-    await tx.deliveryAgent.update({ where: { id: agent.id }, data: locationData });
-    const updated = await tx.onlineOrder.update({
-      where: { id: existing.id },
-      data: {
-        ...(req.body.latitude !== undefined ? { driverLatitude: req.body.latitude === '' ? null : Number(req.body.latitude) } : {}),
-        ...(req.body.longitude !== undefined ? { driverLongitude: req.body.longitude === '' ? null : Number(req.body.longitude) } : {}),
-        ...(req.body.heading !== undefined ? { driverHeading: req.body.heading === '' ? null : Number(req.body.heading) } : {}),
-        ...(req.body.speedKph !== undefined ? { driverSpeedKph: req.body.speedKph === '' ? null : Number(req.body.speedKph) } : {}),
-        ...(req.body.etaMinutes !== undefined ? { etaMinutes: req.body.etaMinutes === '' ? null : Number(req.body.etaMinutes) } : {}),
-        ...(req.body.distanceKm !== undefined ? { distanceKm: req.body.distanceKm === '' ? null : Number(req.body.distanceKm) } : {}),
-        trackingUpdatedAt: new Date()
-      },
-      include: trackingInclude
-    });
-    
-    await createOrderTrackingEvent(tx, updated, updated.status, {
-      message: req.body.message || 'Driver location updated.',
-      latitude: req.body.latitude,
-      longitude: req.body.longitude,
-      etaMinutes: req.body.etaMinutes,
-      distanceKm: req.body.distanceKm,
-      metadata: { deliveryAgentId: agent.id, deliveryAgentCode: agent.code, tracking: true },
-      notify: false
-    });
-
-    return orderWithTracking(tx, existing.id);
-  }, orderTransactionOptions);
-
   emitOrderUpdate(order);
   res.json(order);
 });

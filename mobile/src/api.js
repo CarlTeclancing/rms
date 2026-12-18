@@ -60,6 +60,8 @@ function getApiUrl() {
 export const API_URL = getApiUrl();
 
 let customerToken = '';
+let agentToken = '';
+export const setAgentToken = token => { agentToken = token || ''; };
 let notificationFallbackCustomerId = null;
 let notificationFallbackItems = [];
 export const setCustomerToken = token => { customerToken = token || ''; };
@@ -114,6 +116,7 @@ async function getLegacyCustomerNotifications(customerId, cursor) {
 }
 
 export const api = {
+  delivery: (path, data, method = 'GET') => request(`/delivery-agent${path}`, { method, ...(data ? { body: JSON.stringify(data) } : {}), headers: agentToken ? { Authorization: `Bearer ${agentToken}` } : {} }),
   settings: () => request('/public/settings'),
   menu: () => request('/public/menu'),
   flashSale: () => request('/public/flash-sale'),

@@ -45,6 +45,8 @@ enum OnlineOrderStatus {
   DRIVER_NEARBY
   DELIVERED
   CANCELLED
+  FAILED
+  RETURNED
 }
 
 enum NotificationChannel {
@@ -152,6 +154,7 @@ model User {
   sales        Sale[]
   expenses     Expense[]
   debtors      Debtor[]
+  deliveryAgent DeliveryAgent?
   marketingItems MarketingItem[]
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
@@ -398,6 +401,25 @@ model OnlineOrder {
   driverAcceptedAt DateTime?
   driverDeliveredAt DateTime?
   driverCommission Decimal?         @db.Decimal(10, 2)
+  kitchenReadyAt DateTime?
+  scheduledAt DateTime?
+  windowEnd DateTime?
+  zone String?
+  packageCount Int @default(1)
+  paymentStatus String @default("UNCONFIRMED")
+  cashDue Decimal @default(0) @db.Decimal(10, 2)
+  assignmentDeadline DateTime?
+  deliveryPin String?
+  proofAttempts Int @default(0)
+  deliveredProof Json?
+  subscriptionReference String?
+  subscriptionPeriodReference String?
+  subscriptionDeliveryReference String? @unique
+  batchId String?
+  batch DeliveryBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  stopPosition Int?
+  ledger DeliveryLedger[]
+  incidents DeliveryIncident[]
   loyaltyCompletedAt DateTime?
   pointsAwarded   Int               @default(0)
   pointsRedeemed  Int               @default(0)
@@ -416,6 +438,8 @@ model OnlineOrder {
   @@index([customerId])
   @@index([customerPhone])
   @@index([deliveryAgentId])
+  @@index([deliveryAgentId, scheduledAt, status])
+  @@index([batchId, stopPosition])
 }
 
 model DeliveryAgent {
@@ -434,9 +458,93 @@ model DeliveryAgent {
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   orders         OnlineOrder[]
+  userId String? @unique
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
+  accountStatus String @default("INVITED")
+  activationHash String?
+  activationExpiresAt DateTime?
+  activationAttempts Int @default(0)
+  sessionVersion Int @default(0)
+  email String?
+  residentialArea String?
+  emergencyContact String?
+  employmentType String @default("INDEPENDENT")
+  zones String[] @default([])
+  capacity Int @default(8)
+  compensationPerDelivery Decimal? @db.Decimal(10, 2)
+  shifts DeliveryShift[]
+  batches DeliveryBatch[]
+  ledger DeliveryLedger[]
+  incidents DeliveryIncident[]
 
   @@index([name])
   @@index([status])
+}
+
+model DeliveryBatch {
+  id String @id @default(cuid())
+  reference String @unique
+  agentId String
+  agent DeliveryAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  zone String
+  pickupLocation String
+  scheduledAt DateTime
+  windowEnd DateTime
+  orders OnlineOrder[]
+  createdAt DateTime @default(now())
+  @@index([agentId, scheduledAt])
+}
+
+model DeliveryShift {
+  id String @id @default(cuid())
+  agentId String
+  agent DeliveryAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  startsAt DateTime
+  endsAt DateTime
+  zone String
+  createdAt DateTime @default(now())
+  @@index([agentId, startsAt, endsAt])
+}
+
+model DeliveryLedger {
+  id String @id @default(cuid())
+  reference String @unique
+  agentId String
+  agent DeliveryAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  orderId String?
+  order OnlineOrder? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  type String
+  amount Decimal @db.Decimal(10, 2)
+  metadata Json @default("{}")
+  actorId String
+  createdAt DateTime @default(now())
+  @@index([agentId, type, createdAt])
+}
+
+model DeliveryIncident {
+  id String @id @default(cuid())
+  orderId String
+  order OnlineOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  agentId String
+  agent DeliveryAgent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  category String
+  description String
+  resolution String?
+  resolvedBy String?
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([agentId, createdAt])
+  @@index([resolvedAt])
+}
+
+model DeliveryAudit {
+  id String @id @default(cuid())
+  actorId String
+  action String
+  resourceId String
+  details Json @default("{}")
+  createdAt DateTime @default(now())
+  @@index([resourceId, createdAt])
 }
 
 model DeliveryTrackingEvent {
@@ -462,6 +570,7 @@ model Notification {
   onlineOrderId   String?
   onlineOrder     OnlineOrder?         @relation(fields: [onlineOrderId], references: [id], onDelete: Cascade)
   customerId      String?
+  agentId         String?
   category        NotificationCategory @default(SYSTEM)
   channel         NotificationChannel  @default(IN_APP)
   title           String
@@ -476,6 +585,7 @@ model Notification {
   createdAt       DateTime             @default(now())
 
   @@index([customerId, readAt])
+  @@index([agentId, createdAt])
   @@index([onlineOrderId])
   @@index([category])
   @@index([createdAt])
@@ -556,6 +666,7 @@ model AppSettings {
   currency       String   @default("XAF")
   deliveryFee    Decimal  @default(1000) @db.Decimal(10, 2)
   publicOrdering Boolean  @default(true)
+  deliveryConfig Json @default("{}")
   reservations   Boolean  @default(true)
   supportPhone   String   @default("+237671286999")
   restaurantLocation String @default("Maison Damas, Yaoundé, Cameroon")

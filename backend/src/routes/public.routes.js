@@ -5,26 +5,19 @@ import { body } from 'express-validator';
 
 import {
   createOnlineOrder,
-  createDeliveryAgent,
   createMealReview,
   createReservation,
   getPublicCustomer,
   getPublicOnlineOrder,
   loginPublicCustomer,
-  listDeliveryAgents,
-  listDriverDeliveryRequests,
   listMealReviews,
   listPublicCustomerNotifications,
   listPublicCustomerOrders,
   listOnlineOrders,
-  assignDeliveryAgentToOrder,
-  acceptDriverDelivery,
-  completeDriverDelivery,
   listReservations,
   publicMenu,
   recordPublicMealView,
   registerPublicCustomer,
-  updateDriverLocation,
   updatePublicCustomer,
   updateOnlineOrderStatus,
   updateOnlineOrderTracking,
@@ -34,6 +27,8 @@ import {
 
 import { validate } from '../middleware/errorHandler.js';
 import { authenticate, authorize } from '../middleware/auth.js';
+import { authenticateAgent } from '../services/deliveryAccess.service.js';
+import { createAgent as createDeliveryAgent, agents as listDeliveryAgents, assignments as listDriverDeliveryRequests, dispatch as assignDeliveryAgentToOrder, changeStatus as acceptDriverDelivery, changeStatus as completeDriverDelivery, location as updateDriverLocation } from '../controllers/delivery.controller.js';
 
 const router = Router();
 
@@ -67,10 +62,10 @@ router.get('/public/customers/:id/orders', customerSession, listPublicCustomerOr
 router.get('/public/customers/:id/notifications', customerSession, listPublicCustomerNotifications);
 router.patch( '/public/customers/notifications/:notificationId/read', customerSession, markCustomerNotificationRead );
 router.get('/public/orders/:id', customerSession, getPublicOnlineOrder);
-router.get('/public/drivers/:code/requests', listDriverDeliveryRequests);
-router.post('/public/drivers/:code/orders/:id/accept', acceptDriverDelivery);
-router.post('/public/drivers/:code/orders/:id/deliver', completeDriverDelivery);
-router.put('/public/drivers/:code/orders/:id/location', updateDriverLocation);
+router.get('/public/drivers/:code/requests', authenticateAgent, listDriverDeliveryRequests);
+router.post('/public/drivers/:code/orders/:id/accept', authenticateAgent, acceptDriverDelivery);
+router.post('/public/drivers/:code/orders/:id/deliver', authenticateAgent, completeDriverDelivery);
+router.put('/public/drivers/:code/orders/:id/location', authenticateAgent, updateDriverLocation);
 router.post(
   '/public/orders',
   customerSession,
@@ -99,7 +94,7 @@ router.get('/online-orders', authenticate, authorize('sales:read'), listOnlineOr
 router.put('/online-orders/:id/status', authenticate, authorize('sales:write'), body('status').notEmpty(), validate, updateOnlineOrderStatus);
 router.put('/online-orders/:id/tracking', authenticate, authorize('sales:write'), updateOnlineOrderTracking);
 router.get('/delivery-agents', authenticate, authorize('sales:read'), listDeliveryAgents);
-router.post('/delivery-agents', authenticate, authorize('sales:write'), [body('name').notEmpty(), body('code').notEmpty(), validate], createDeliveryAgent);
+router.post('/delivery-agents', authenticate, authorize('sales:write'), [body('name').notEmpty(), validate], createDeliveryAgent);
 router.put('/online-orders/:id/driver', authenticate, authorize('sales:write'), assignDeliveryAgentToOrder);
 router.get('/reservations', authenticate, authorize('sales:read'), listReservations);
 router.put('/reservations/:id/status', authenticate, authorize('sales:write'), body('status').notEmpty(), validate, updateReservationStatus);
