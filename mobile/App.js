@@ -3074,6 +3074,42 @@ function BottomTabs({ tab, setTab, language, activeOrderCount = 0, cartCount = 0
   );
 }
 
+function MealGreetingSlider() {
+  const [index, setIndex] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(true);
+  const transition = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(value => {
+      if (mounted) setReduceMotion(value);
+    }).catch(() => {});
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => { mounted = false; subscription.remove(); };
+  }, []);
+  useEffect(() => {
+    transition.setValue(1);
+    if (reduceMotion) return;
+    const timer = setInterval(() => {
+      Animated.timing(transition, { toValue: 0, duration: 220, useNativeDriver: true }).start(({ finished }) => {
+        if (!finished) return;
+        setIndex(current => (current + 1) % mealGreetings.length);
+        Animated.timing(transition, { toValue: 1, duration: 320, useNativeDriver: true }).start();
+      });
+    }, 4000);
+    return () => { clearInterval(timer); transition.stopAnimation(); };
+  }, [reduceMotion, transition]);
+  return (
+    <View style={styles.welcome}>
+      <Animated.View style={{ opacity: transition, transform: [{ translateY: transition.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
+        <Text style={styles.greetingTitle}>{mealGreetings[index].text}</Text>
+      </Animated.View>
+      <View style={styles.greetingDots} accessible={false} importantForAccessibility="no-hide-descendants">
+        {mealGreetings.map((greeting, position) => <View key={greeting.language} style={[styles.greetingDot, position === index && styles.greetingDotActive]} />)}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   cartItemNew: { padding: 16, gap: 12, borderBottomWidth: 1, borderBottomColor: tokens.colors.border, backgroundColor: '#fff' },
   quantityAction: { width: 44, height: 44, borderRadius: 12, backgroundColor: tokens.colors.background, alignItems: 'center', justifyContent: 'center' },
