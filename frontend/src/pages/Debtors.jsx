@@ -81,7 +81,7 @@ export default function Debtors() {
   return (
     <>
       <PageHeader
-        title="Debtors"
+        title="Unpaid balances"
         description="Record and track customers owing for overdrafted food or unpaid restaurant items."
         action={<button className="btn-primary" onClick={() => openEditor()}><Plus size={18} /> Add debtor</button>}
       />

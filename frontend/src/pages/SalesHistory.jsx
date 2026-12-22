@@ -70,7 +70,7 @@ export default function SalesHistory() {
   return (
     <>
       <PageHeader
-        title="History"
+        title="Sales history"
         description="Filter past completed sales by day, month, or custom date range."
         action={<button className="btn-secondary" onClick={exportCsv} disabled={!lines.length}><Download size={17} /> Export</button>}
       />

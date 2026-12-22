@@ -76,7 +76,7 @@ export default function BusinessIntelligence() {
   return (
     <>
       <PageHeader
-        title="Business Intelligence"
+        title="Business insights"
         description="Profit, cash flow, stock risk, forecasts, alerts, and management recommendations."
         action={
           <div className="flex gap-2">

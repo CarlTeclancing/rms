@@ -94,7 +94,7 @@ export default function Users() {
 
   return (
     <>
-      <PageHeader title="Users and roles" description="Manage team access, status, and role permissions." action={<button className="btn-primary" onClick={() => openEditor()}><Plus size={18} /> Add user</button>} />
+      <PageHeader title="Accounts & access" description="Manage team access, status, and role permissions." action={<button className="btn-primary" onClick={() => openEditor()}><Plus size={18} /> Add user</button>} />
       <button className="btn-secondary mb-3" disabled={Boolean(exporting)} onClick={() => exportData('users')}>{exporting === 'users' ? 'Exporting...' : 'Export all staff (CSV)'}</button>
       <DataTable
         rows={data.items || []}

@@ -84,7 +84,7 @@ export default function Stock() {
   return (
     <>
       <PageHeader
-        title="Stock management"
+        title="Inventory"
         description="Track quantities, reorder levels, suppliers, movements, and unit costs."
         action={
           <div className="flex flex-wrap gap-2">

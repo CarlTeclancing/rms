@@ -36,7 +36,7 @@ import {
   useWindowDimensions,
   View
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { API_URL, api, setCustomerToken, uploadCustomerAvatar, uploadPromotionImage } from './src/api';
 import { t } from './src/i18n';
@@ -46,7 +46,6 @@ import LoyaltyCard from './src/LoyaltyCard';
 const CartActionsContext = createContext(null);
 const logo = require('./assets/chopasap-logo.png');
 const fallbackImage = 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80';
-const subscriptionIcon = require('./assets/icons/subscription-icon.png');
 const portalUrl = process.env.EXPO_PUBLIC_PORTAL_URL || 'https://www.app.chopasap.com';
 const brandRed = tokens.colors.primary;
 const customerKey = 'chopasap_mobile_customer';
@@ -1773,7 +1772,7 @@ function AppContent() {
             ) : null}
             {tab === 'home' && recentMealIds.length > 0 ? <View style={styles.section}><Text style={styles.sectionTitle}>Recently viewed</Text><View style={styles.mealGrid}>{recentMealIds.map(id => items.find(item => item.id === id)).filter(Boolean).slice(0, 4).map(item => <MealCard key={item.id} item={item} favorite={favorites.includes(item.id)} onOpen={openMeal} onFavorite={toggleFavorite} />)}</View></View> : null}
             {tab === 'subscription' ? <View style={styles.section}><Text style={styles.sectionTitle}>{language === 'fr' ? 'Abonnement' : 'Subscription'}</Text><Text>{language === 'fr' ? 'Les abonnements repas ne sont pas encore disponibles.' : 'Meal subscriptions are not available yet.'}</Text></View> : null}
-            {tab === 'meals' ? <MealsView title={t(language, 'meals')} items={filteredItems} favorites={favorites} onOpen={openMeal} onFavorite={toggleFavorite} onShare={shareMeal} language={language} /> : null}
+            {tab === 'meals' ? <MealsView title={t(language, 'menu')} items={filteredItems} favorites={favorites} onOpen={openMeal} onFavorite={toggleFavorite} onShare={shareMeal} language={language} /> : null}
             {tab === 'favorites' ? <MealsView title={t(language, 'favorites')} items={favoriteItems} favorites={favorites} onOpen={openMeal} onFavorite={toggleFavorite} onShare={shareMeal} language={language} /> : null}
             {tab === 'orders' ? <OrdersView orders={orders} activeOrders={activeOrders} language={language} statusFilter={orderStatusFilter} onFilter={setOrderStatusFilter} onOpen={setSelectedOrder} hasMore={ordersHasMore} loadingMore={loadingMoreOrders} /> : null}
             {tab === 'support' ? <SupportView settings={settings} language={language} onReserve={() => setReservationOpen(true)} onPromote={() => setPromotionOpen(true)} /> : null}
@@ -2641,7 +2640,7 @@ function ProfileView({ customer, customerForm, setCustomerForm, language, choose
         <Text style={styles.rankCopy}>{rank.next}</Text>
       </View>
       <LoyaltyCard customer={customer} collapsible />
-      <View style={styles.accountLinks}>{[['favorites','heart-outline','Favourites'],['support','headset-outline','Contact support'],['orders','receipt-outline','Order history'],['notifications','notifications-outline','Notifications']].map(([id,icon,label]) => <Pressable key={id} style={styles.accountLink} onPress={() => onNavigate(id)}><Ionicons name={icon} size={20} color={brandRed} /><Text style={styles.cardTitle}>{label}</Text><Ionicons name="chevron-forward" size={18} color={tokens.colors.muted} /></Pressable>)}</View>
+      <View style={styles.accountLinks}>{[['favorites','heart-outline',t(language, 'favorites')],['support','headset-outline',t(language, 'help')],['orders','receipt-outline',t(language, 'orders')],['notifications','notifications-outline',t(language, 'notifications')]].map(([id,icon,label]) => <Pressable key={id} accessibilityRole="button" style={styles.accountLink} onPress={() => onNavigate(id)}><Ionicons name={icon} size={20} color={brandRed} /><Text style={styles.cardTitle}>{label}</Text><Ionicons name="chevron-forward" size={18} color={tokens.colors.muted} /></Pressable>)}</View>
       <Pressable style={styles.accountLink} onPress={onOpenPrivacyPolicy}>
         <Ionicons name="shield-checkmark-outline" size={20} color={brandRed} />
         <Text style={styles.cardTitle}>Privacy Policy</Text>
@@ -2688,7 +2687,7 @@ function ProfileView({ customer, customerForm, setCustomerForm, language, choose
           </Pressable>
           <Pressable style={styles.switchAccountButton} onPress={onSwitchAccount}>
             <Ionicons name="swap-horizontal-outline" size={18} color={brandRed} />
-            <Text style={styles.switchAccountText}>{t(language, 'switchAccount')}</Text>
+            <Text style={styles.switchAccountText}>{t(language, 'logOut')}</Text>
           </Pressable>
         </View>
       )}
@@ -2706,7 +2705,7 @@ function ProfileModal({ visible, onClose, ...profileProps }) {
     <Modal visible={visible} animationType="slide">
       <SafeAreaView style={styles.detailScreen}>
         <View style={styles.checkoutHeader}>
-          <Text style={styles.pageTitle}>{t(profileProps.language, 'profile')}</Text>
+          <Text style={styles.pageTitle}>{t(profileProps.language, 'account')}</Text>
           <Pressable onPress={onClose}><Ionicons name="close" size={26} color="#111" /></Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.checkoutBody}>
@@ -3039,34 +3038,28 @@ function PromotionModal({ visible, language, form, setForm, saving, onPickImage,
 }
 
 function BottomTabs({ tab, setTab, language, activeOrderCount = 0, cartCount = 0, pulse }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const tabs = [
     ['home', 'home-outline', t(language, 'home')],
-    ['cart', 'bag-outline', 'Cart'],
-    ['subscription', subscriptionIcon, 'Subscription'],
+    ['meals', 'restaurant-outline', t(language, 'menu')],
+    ['cart', 'bag-outline', t(language, 'cart')],
     ['orders', 'receipt-outline', t(language, 'orders')],
-    ['account', 'person-outline', 'Account']
+    ['account', 'person-outline', t(language, 'account')]
   ];
   return (
-    <View style={styles.bottomTabs}>
+    <View style={[styles.bottomTabs, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {tabs.map(([id, icon, label]) => (
-        <Pressable key={id} style={styles.tabButton} onPress={() => setTab(id)}>
-          <View>
-            {id === 'subscription' ? (
-              <Image
-                source={icon}
-                style={[styles.subscriptionTabIcon, { opacity: tab === id ? 1 : 0.55 }]}
-                resizeMode="contain"
-              />
-            ) : (
-              <Ionicons name={icon} size={21} color={tab === id ? brandRed : '#42495a'} />
-            )}
+        <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: tab === id }} style={({ pressed }) => [styles.tabButton, pressed && { opacity: 0.7 }]} onPress={() => setTab(id)}>
+          <View style={[styles.tabIcon, tab === id && styles.tabIconActive]}>
+            <Ionicons name={tab === id ? icon.replace('-outline', '') : icon} size={22} color={tab === id ? brandRed : '#606574'} />
             {(id === 'orders' && activeOrderCount) || (id === 'cart' && cartCount) ? (
               <Animated.View style={[styles.activeOrderTabBadge, { opacity: pulse || 1 }]}>
                 <Text style={styles.activeOrderTabText}>{id === 'cart' ? cartCount : activeOrderCount}</Text>
               </Animated.View>
             ) : null}
           </View>
-          <Text style={[styles.tabText, tab === id && styles.tabTextActive]} numberOfLines={1}>{label}</Text>
+          <Text style={[styles.tabText, { fontSize: width < 360 ? 10 : 11 }, tab === id && styles.tabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{label}</Text>
         </Pressable>
       ))}
     </View>
@@ -3695,10 +3688,12 @@ appliedFilterRow: {
   linkButtonText: { color: '#717680', fontWeight: '600' },
   uploadCard: { backgroundColor: '#fff', borderRadius: 18, padding: 14, alignItems: 'center', justifyContent: 'center', gap: 12, borderWidth: 1, borderColor: '#E5E7EB' },
   uploadPreview: { width: '100%', height: 150, borderRadius: 14 },
-  bottomTabs: { position: 'absolute', left: 0, right: 0, bottom: 0, minHeight: 74, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#dde7ea', flexDirection: 'row', paddingHorizontal: 4, paddingBottom: 4 },
-  tabButton: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tabText: { fontSize: 12, color: '#42495a', fontWeight: '600' },
-  tabTextActive: { color: brandRed },
+  bottomTabs: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#edf0f2', flexDirection: 'row', paddingHorizontal: 4, paddingTop: 6 },
+  tabButton: { flex: 1, minWidth: 0, minHeight: 56, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  tabIcon: { width: 44, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  tabIconActive: { backgroundColor: '#FFF4EB' },
+  tabText: { color: '#606574', fontWeight: '500', textAlign: 'center', width: '100%' },
+  tabTextActive: { color: brandRed, fontWeight: '600' },
   subscriptionTabIcon: { width: 21, height: 21 },
   activeOrderTabBadge: { position: 'absolute', top: -8, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: brandRed, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   activeOrderTabText: { color: '#fff', fontSize: 12, fontWeight: '600' },

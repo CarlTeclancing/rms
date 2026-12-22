@@ -95,8 +95,8 @@
 .buyer-meal-rating svg { color: var(--brand); }
 .buyer-meal-body h3 { overflow-wrap: anywhere; }
 .buyer-meal-footer strong { overflow-wrap: anywhere; }
-.buyer-platform .buyer-bottom-nav { height: calc(74px + env(safe-area-inset-bottom)); border-color: var(--border); box-shadow: none; }
-.buyer-platform .buyer-bottom-nav button { font-size: 12px; font-weight: 600; }
+.buyer-platform .buyer-bottom-nav { min-height: calc(68px + env(safe-area-inset-bottom)); border-color: var(--border); box-shadow: none; }
+.buyer-platform .buyer-bottom-nav button { font-size: clamp(10px, 2.8vw, 12px); font-weight: 600; }
 .buyer-platform aside { border: 1px solid var(--border); border-radius: 16px; box-shadow: none; }
 .buyer-platform aside nav button { border-radius: 12px; box-shadow: none !important; }
 .buyer-platform .order-confirmation .btn-primary { color: white; }

@@ -142,8 +142,8 @@ const defaultSplashProducts = [
 const splashProductsStorageKey = 'chopasap_splash_products';
 const tabs = [
   { id: 'home', label: { en: 'Home', fr: 'Accueil' }, icon: Home },
+  { id: 'meals', label: { en: 'Menu', fr: 'Menu' }, icon: Utensils },
   { id: 'cart', label: { en: 'Cart', fr: 'Panier' }, icon: ShoppingBag },
-  { id: 'subscription', label: { en: 'Subscription', fr: 'Abonnement' }, icon: '/icons/subscription-icon.png' },
   { id: 'orders', label: { en: 'Orders', fr: 'Commandes' }, icon: ClipboardList },
   { id: 'profile', label: { en: 'Account', fr: 'Compte' }, icon: User }
 ];
@@ -162,7 +162,7 @@ const translations = {
     referralActive: 'Referral bonus active',
     checking: 'Checking...',
     enterNamePhone: 'Enter name and phone',
-    profile: 'Profile',
+    profile: 'Account',
     orderDetails: 'Order details',
     totalOrders: 'Orders',
     points: 'Points',
@@ -212,7 +212,7 @@ const translations = {
     referralActive: 'Bonus de parrainage actif',
     checking: 'Vérification...',
     enterNamePhone: 'Entrez nom et téléphone',
-    profile: 'Profil',
+    profile: 'Compte',
     orderDetails: 'Détails de commande',
     totalOrders: 'Commandes',
     points: 'Points',
@@ -433,14 +433,14 @@ function TabButton({ tab, active, onClick, desktop = false, language = 'en', bad
       className={clsx(
         desktop
           ? 'flex h-12 w-full items-center gap-3 rounded-2xl px-4 text-left text-sm font-extrabold transition'
-          : 'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-black transition',
+          : 'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500',
         active ? (desktop ? 'text-white shadow-lg' : 'text-[var(--brand)]') : 'text-[#42495a] hover:text-[var(--brand)]'
       )}
       style={active && desktop ? { backgroundColor: brandRed, boxShadow: '0 14px 28px rgba(240, 96, 0, 0.12)' } : undefined}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
     >
-      <span className="relative">
+      <span className={clsx('relative', !desktop && 'grid h-[30px] w-11 place-items-center rounded-full', !desktop && active && 'bg-brand-50')}>
         {typeof Icon === 'string' ? (
           <img
             src={Icon}
@@ -454,11 +454,11 @@ function TabButton({ tab, active, onClick, desktop = false, language = 'en', bad
         )}
         {badge ? (
           <span className="absolute -right-2 -top-2 grid h-4 min-w-4 animate-pulse place-items-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-black leading-none text-white ring-2 ring-white">
-            {badge}
+            {badge > 99 ? '99+' : badge}
           </span>
         ) : null}
       </span>
-      {textFor(tab.label, language)}
+      <span className={desktop ? '' : 'whitespace-nowrap leading-tight'}>{textFor(tab.label, language)}</span>
     </button>
   );
 }
@@ -1149,7 +1149,7 @@ function MealDetail({
 
 function BottomNav({ activeTab, setActiveTab, language = 'en', activeOrderCount = 0, cartCount = 0 }) {
   return (
-    <nav className="buyer-bottom-nav fixed bottom-0 left-0 right-0 z-40 grid h-[72px] grid-cols-5 border-t border-[#dde7ea] bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_25px_rgba(40,50,60,0.08)] md:hidden">
+    <nav aria-label={language === 'fr' ? 'Navigation principale' : 'Main navigation'} className="buyer-bottom-nav fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 border-t border-[#dde7ea] bg-white px-1 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden">
       {tabs.map((tab) => (
         <TabButton key={tab.id} tab={tab} active={activeTab === tab.id} onClick={() => setActiveTab(tab.id)} language={language} badge={tab.id === 'cart' ? cartCount : tab.id === 'orders' ? activeOrderCount : 0} />
       ))}
@@ -2359,7 +2359,7 @@ export default function PublicPortal() {
             {activeTab === 'subscription' ? <section className="rounded-2xl bg-white p-6"><h2 className="text-xl font-bold">{language === 'fr' ? 'Abonnement' : 'Subscription'}</h2><p className="mt-2 text-stone-600">{language === 'fr' ? 'Les abonnements repas ne sont pas encore disponibles.' : 'Meal subscriptions are not available yet.'}</p></section> : null}
             {activeTab === 'meals' ? (
               <section>
-                <h1 className="text-2xl font-black">Meals</h1>
+                <h1 className="text-2xl font-black">Menu</h1>
                 <p className="mt-1 text-sm font-semibold text-stone-600">Browse meals and add your choices to the cart.</p>
                 <div className="mt-5">{filteredItems.length ? renderGroupedMeals(filteredItems) : <div className="rounded-3xl bg-white p-8 text-center font-semibold text-stone-500 shadow-md">No meals found.</div>}</div>
               </section>

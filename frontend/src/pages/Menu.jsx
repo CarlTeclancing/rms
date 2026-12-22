@@ -168,7 +168,7 @@ export default function Menu() {
   return (
     <>
       <PageHeader
-        title="Menu management"
+        title="Food menu"
         description="Create dishes, set prices, upload visuals, and control public availability."
         action={<button className="btn-primary" onClick={() => openEditor()}><Plus size={18} /> Add item</button>}
       />
