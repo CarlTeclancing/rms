@@ -7,10 +7,12 @@
     "test": "node --test test/*.test.js",
     "postinstall": "prisma generate",
     "build": "prisma generate",
+    "vercel-build": "prisma migrate deploy && prisma generate",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
+    "prisma:deploy": "prisma migrate deploy",
     "seed": "node prisma/seed.js",
     "lint": "node --check src/server.js"
   },

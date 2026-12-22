@@ -105,6 +105,14 @@ operations changes, verify database connectivity and migration status with
 `npx prisma migrate status` from `backend/`. Apply reviewed production migrations
 using `npx prisma migrate deploy`, and generate the client with `npm run build`
 from `backend/`. The `/health` endpoint reports process health, not database readiness.
+The backend Vercel build script (`npm run vercel-build`) applies committed migrations
+before generating Prisma Client; use it as the backend project's Build Command.
+Preview deployments must use a separate preview database. Other hosts should run
+`npm run prisma:deploy --prefix backend` before releasing new backend code.
+Web clients automatically use their existing HTTP polling for `*.vercel.app` APIs.
+For a Vercel API on a custom domain, set `VITE_REALTIME_ENABLED=false` when building
+the frontend. A separately hosted persistent Socket.IO server can be configured
+with `VITE_SOCKET_URL` (leave `VITE_REALTIME_ENABLED` unset to enable it).
 Subscription navigation currently displays an availability message; subscription
 purchasing and fulfillment are not implemented.
 

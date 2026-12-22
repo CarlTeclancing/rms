@@ -4,13 +4,13 @@ import { orderStatusLabels } from '../../../shared/orderExperience.js';
 import { ClipboardList, MapPin, Phone, RefreshCw, Truck, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { io } from 'socket.io-client';
+import { createRealtimeSocket } from '../services/realtime.js';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { Loading } from '../components/Loading.jsx';
 import { PageHeader } from '../components/PageHeader.jsx';
 import { StatCard } from '../components/StatCard.jsx';
 import { useApi } from '../hooks/useApi.js';
-import { apiBaseUrl, endpoints } from '../services/api.js';
+import { endpoints } from '../services/api.js';
 import { currency } from '../utils/format.js';
 import DeliveryOperations from '../components/DeliveryOperations.jsx';
 
@@ -52,20 +52,20 @@ export default function OnlineOrders() {
   const totalRevenue = orders.filter((order) => order.status === 'DELIVERED').reduce((sum, order) => sum + Number(order.total || 0), 0);
 
   useEffect(() => {
-    const socket = io(apiBaseUrl.replace(/\/api\/?$/, ''), { transports: ['websocket'], reconnection: true });
-    socket.on('connect', () => socket.emit('dispatch:join', { token: localStorage.getItem('rms_token') }));
-    socket.on('dispatch:order-updated', (order) => {
+    const socket = createRealtimeSocket();
+    socket?.on('connect', () => socket.emit('dispatch:join', { token: localStorage.getItem('rms_token') }));
+    socket?.on('dispatch:order-updated', (order) => {
       if (order.status === 'PENDING') toast.success(`Incoming order ${order.orderNo}`);
       refetch();
     });
-    socket.on('order:updated', (order) => {
+    socket?.on('order:updated', (order) => {
       setData((current) => ({
         ...(current || { items: [] }),
         items: (current?.items || []).map((entry) => (entry.id === order.id ? { ...entry, ...order } : entry))
       }));
     });
     const poll = setInterval(refetch, 30000);
-    return () => { clearInterval(poll); socket.disconnect(); };
+    return () => { clearInterval(poll); socket?.disconnect(); };
   }, [refetch, setData]);
 
   const updateOrderStatus = async (id, status) => {

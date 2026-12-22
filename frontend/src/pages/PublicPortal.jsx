@@ -50,12 +50,12 @@ import {
 import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { io } from 'socket.io-client';
+import { createRealtimeSocket } from '../services/realtime.js';
 import BuyerAuth, { BuyerSplash } from '../components/BuyerAuth.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { Loading } from '../components/Loading.jsx';
 import LoyaltyCard from '../components/LoyaltyCard.jsx';
-import { apiBaseUrl, endpoints } from '../services/api.js';
+import { endpoints } from '../services/api.js';
 const currency = fcfa;
 import { useApi } from '../hooks/useApi.js';
 import { useSettings } from '../context/SettingsContext.jsx';
@@ -1637,8 +1637,8 @@ export default function PublicPortal() {
   }, [activeOrders]);
 
   useEffect(() => {
-    const socketUrl = apiBaseUrl.replace(/\/api\/?$/, '');
-    const socket = io(socketUrl, { transports: ['websocket'], reconnection: true });
+    const socket = createRealtimeSocket();
+    if (!socket) return undefined;
     socketRef.current = socket;
     socket.on('order:updated', (order) => {
       setSelectedOrder((current) => (current?.id === order.id ? { ...current, ...order } : current));
