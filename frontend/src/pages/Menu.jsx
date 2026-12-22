@@ -1,3 +1,4 @@
+import { confirmDialog } from '../services/dialog.js';
 import { Edit2, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -148,7 +149,7 @@ export default function Menu() {
   };
 
   const remove = async (item) => {
-    if (!confirm(`Delete ${item.name}?`)) return;
+    if (!(await confirmDialog(`Delete ${item.name}?`, {"title":"Delete this record?","confirmLabel":"Delete","destructive":true}))) return;
     setBusyId(item.id);
     try {
       await endpoints.deleteMenuItem(item.id);

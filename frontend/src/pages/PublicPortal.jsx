@@ -1,3 +1,4 @@
+import { confirmDialog } from '../services/dialog.js';
 import { homeCategoryPresentation } from '../../../shared/homeFeed.js';
 import { groupMealsByCategory } from '../../../shared/mealCategories.js';
 import { isCameroonPhone, normalizeCameroonPhone, PHONE_MESSAGE } from '../../../shared/phone.js';
@@ -558,8 +559,8 @@ function LanguagePrompt({ open, language, onChoose }) {
 function Modal({ title, open, onClose, children }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-end bg-black/45 p-0 sm:place-items-center sm:p-4">
-      <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-[2rem] bg-white p-5 shadow-2xl sm:max-w-xl sm:rounded-[2rem]">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4 backdrop-blur-md">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-[2rem] bg-white p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-black">{title}</h2>
           <button className="grid h-10 w-10 place-items-center rounded-full bg-stone-100 text-stone-700" onClick={onClose} aria-label="Close">
@@ -677,7 +678,7 @@ function FlashSalePopup({ code, open, onClose, onUse }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/45 px-4">
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/45 p-4 backdrop-blur-md">
       <div className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="relative bg-[var(--brand)] px-5 pb-6 pt-5 text-white">
           <button className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/15" onClick={onClose} aria-label="Close flash sale">
@@ -713,8 +714,8 @@ function FlashSalePopup({ code, open, onClose, onUse }) {
 function NotificationPanel({ open, notifications, soundEnabled, permission, loadingMore, hasMore, onLoadMore, onOpenNotification, onClose, onEnable, onToggleSound }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[75] bg-black/35 px-4 py-5 sm:grid sm:place-items-start sm:justify-items-end sm:p-6">
-      <div className="ml-auto w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-[75] grid place-items-center bg-black/40 p-4 backdrop-blur-md">
+      <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-white shadow-2xl">
         <div className="bg-brand-purple p-5 text-white">
           <div className="flex items-center justify-between">
             <div>
@@ -765,8 +766,8 @@ function NotificationPanel({ open, notifications, soundEnabled, permission, load
 function RewardPanel({ open, rewards, onClose }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[80] bg-[#171B25]/45 px-4 py-6 backdrop-blur-sm">
-      <div className="ml-auto flex h-full max-w-sm flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-[#171B25]/45 p-4 backdrop-blur-md">
+      <div className="flex w-full max-w-sm max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#edf0f2] p-5">
           <div>
             <p className="text-xs font-black uppercase tracking-wide text-[var(--brand)]">Rewards</p>
@@ -2706,8 +2707,8 @@ export default function PublicPortal() {
                         <button
                           type="button"
                           className="flex h-11 items-center justify-center rounded-xl bg-stone-100 px-4 text-sm font-black text-stone-700"
-                          onClick={() => {
-                            if (!window.confirm('Log out of your account?')) return;
+                          onClick={async () => {
+                            if (!(await confirmDialog('Log out of your account?', {"title":"Log out?","confirmLabel":"Log out","destructive":false}))) return;
                             localStorage.removeItem(customerStorageKey);
                             setCustomer(null);
                             setCustomerForm(emptyCustomerForm);
@@ -2827,7 +2828,7 @@ export default function PublicPortal() {
               <div className="pb-8">
                 <div className="bg-white">
                   {cart.map((item) => (
-                    <CheckoutItem key={item.cartItemId} item={item} address={orderForm.deliveryAddress} onChangeQty={updateQty} onRemove={(id) => { if (window.confirm('Remove this meal from your cart?')) updateQty(id, -999); }} />
+                    <CheckoutItem key={item.cartItemId} item={item} address={orderForm.deliveryAddress} onChangeQty={updateQty} onRemove={async (id) => { if ((await confirmDialog('Remove this meal from your cart?', {"title":"Remove this meal?","confirmLabel":"Remove meal","cancelLabel":"Keep meal","destructive":true}))) updateQty(id, -999); }} />
                   ))}
                 </div>
                 <div className="mt-5 border-t border-[#E5E7EB] px-6 pt-4">

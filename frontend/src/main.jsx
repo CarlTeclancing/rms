@@ -1,3 +1,4 @@
+import DialogHost from './components/DialogHost.jsx';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Toaster } from 'react-hot-toast';
@@ -13,6 +14,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <SettingsProvider>
           <App />
+          <DialogHost />
         </SettingsProvider>
         <Toaster position="top-center" toastOptions={{ duration: 3000 }} />
       </AuthProvider>

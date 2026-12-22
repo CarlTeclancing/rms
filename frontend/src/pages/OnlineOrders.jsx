@@ -1,3 +1,4 @@
+import { confirmDialog, alertDialog } from '../services/dialog.js';
 import { customerWhatsAppUrl } from '../../../shared/phone.js';
 import { orderStatusLabels } from '../../../shared/orderExperience.js';
 import { ClipboardList, MapPin, Phone, RefreshCw, Truck, UserPlus } from 'lucide-react';
@@ -68,7 +69,7 @@ export default function OnlineOrders() {
   }, [refetch, setData]);
 
   const updateOrderStatus = async (id, status) => {
-    if (status === 'CANCELLED' && !window.confirm('Cancel this order?')) return;
+    if (status === 'CANCELLED' && !(await confirmDialog('Cancel this order?', {"title":"Cancel this order?","confirmLabel":"Cancel order","cancelLabel":"Keep order","destructive":true}))) return;
     setUpdatingId(id);
     try {
       await endpoints.updateOnlineOrderStatus(id, { status });
@@ -114,7 +115,7 @@ export default function OnlineOrders() {
     setUpdatingId('agent');
     try {
       const { data: invitation } = await endpoints.createDeliveryAgent(agentForm);
-      window.alert(`Activation code for ${invitation.agent.name}: ${invitation.activationCode}\nExpires: ${new Date(invitation.expiresAt).toLocaleString()}\nProvide this code privately. It will not be shown again.`);
+      (await alertDialog(`Activation code for ${invitation.agent.name}: ${invitation.activationCode}\nExpires: ${new Date(invitation.expiresAt).toLocaleString()}\nProvide this code privately. It will not be shown again.`));
       toast.success('Delivery agent added');
       setAgentForm({ code: '', name: '', phone: '', vehicleInfo: '', photoUrl: '' });
       refetchAgents();

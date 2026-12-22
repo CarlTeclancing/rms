@@ -1,3 +1,4 @@
+import { confirmDialog } from '../services/dialog.js';
 import { BarChart3, CalendarClock, Download, Gift, HelpCircle, ImagePlus, Megaphone, Plus, Send, Sparkles, Target, TicketPercent, Trophy, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -333,7 +334,7 @@ export default function Marketing() {
   };
 
   const remove = async (item) => {
-    if (!window.confirm(`Delete ${item.title}?`)) return;
+    if (!(await confirmDialog(`Delete ${item.title}?`, {"title":"Delete this record?","confirmLabel":"Delete","destructive":true}))) return;
     await endpoints.deleteMarketingItem(item.id);
     toast.success('Marketing item deleted');
     await load();

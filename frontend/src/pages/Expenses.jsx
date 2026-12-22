@@ -1,3 +1,4 @@
+import { confirmDialog } from '../services/dialog.js';
 import { CheckCircle2, Edit2, Plus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -102,7 +103,7 @@ export default function Expenses() {
   };
 
   const remove = async (expense) => {
-    if (!confirm(`Delete ${expense.title}?`)) return;
+    if (!(await confirmDialog(`Delete ${expense.title}?`, {"title":"Delete this record?","confirmLabel":"Delete","destructive":true}))) return;
     setDeletingId(expense.id);
     try {
       await endpoints.deleteExpense(expense.id);

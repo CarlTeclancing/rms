@@ -1,3 +1,4 @@
+import { confirmDialog } from '../services/dialog.js';
 import { customerWhatsAppUrl } from '../../../shared/phone.js';
 import { TablePagination } from '../components/TablePagination.jsx';
 import { downloadCsv, fetchAllRows } from '../utils/customerExport.js';
@@ -56,7 +57,7 @@ export default function Users() {
   };
 
   const remove = async (user) => {
-    if (!confirm(`Delete ${user.name}?`)) return;
+    if (!(await confirmDialog(`Delete ${user.name}?`, {"title":"Delete this record?","confirmLabel":"Delete","destructive":true}))) return;
     setDeletingId(user.id);
     try {
       await endpoints.deleteUser(user.id);

@@ -1,3 +1,4 @@
+import { confirmDialog } from '../services/dialog.js';
 import { CircleDollarSign, Edit2, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
@@ -61,7 +62,7 @@ export default function Debtors() {
   };
 
   const remove = async (row) => {
-    if (!confirm(`Delete debt record for ${row.customerName}?`)) return;
+    if (!(await confirmDialog(`Delete debt record for ${row.customerName}?`, {"title":"Delete this record?","confirmLabel":"Delete","destructive":true}))) return;
     setBusyId(row.id);
     try {
       await endpoints.deleteDebtor(row.id);

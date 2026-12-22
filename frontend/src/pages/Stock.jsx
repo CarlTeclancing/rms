@@ -1,3 +1,4 @@
+import { confirmDialog } from '../services/dialog.js';
 import { Edit2, PackagePlus, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
@@ -64,7 +65,7 @@ export default function Stock() {
   };
 
   const remove = async (item) => {
-    if (!confirm(`Delete ${item.name}?`)) return;
+    if (!(await confirmDialog(`Delete ${item.name}?`, {"title":"Delete this record?","confirmLabel":"Delete","destructive":true}))) return;
     setDeletingId(item.id);
     try {
       await endpoints.deleteStockItem(item.id);

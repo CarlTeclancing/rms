@@ -1,5 +1,6 @@
+import { AppDialog } from './AppDialog';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
@@ -103,7 +104,7 @@ export default function DeliveryPortal({ language = 'en', onCustomerMode }) {
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const response = await fetch(`${API_URL}/public/drivers/${agent.code}/orders/${selected.id}/location`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenRef.current}` }, body: JSON.stringify({ latitude: position.coords.latitude, longitude: position.coords.longitude }) });
       if (!response.ok) throw new Error((await response.json()).message);
-      Alert.alert('ChopASAP', stamp(new Date()));
+      AppDialog.alert('ChopASAP', stamp(new Date()));
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   const run = async fn => { setBusy(true); setError(''); try { await fn(); await refresh(); } catch (e) { setError(e.message); } finally { setBusy(false); } };
@@ -134,7 +135,7 @@ export default function DeliveryPortal({ language = 'en', onCustomerMode }) {
         <Text style={s.small}>{l.tracking}</Text>
         {selected.status === 'DRIVER_NEARBY' && <><Input label={l.pin} value={pin} onChangeText={setPin} keyboardType="number-pad" maxLength={4} /><Input label={l.cash} value={cash} onChangeText={setCash} keyboardType="numeric" /></>}
         {nextStatus[selected.status] && <Button disabled={busy || queue.some(q => q.id === selected.id)} onPress={() => act(selected)}>{l[nextStatus[selected.status][1]]}</Button>}
-        {selected.status === 'DRIVER_ASSIGNED' && !selected.batchId && <Button secondary onPress={() => Alert.alert('ChopASAP', 'Decline this assignment?', [{ text: 'Cancel' }, { text: 'Decline', onPress: () => run(async () => { await api.delivery(`/assignments/${selected.id}/decline`, { reason: 'Agent unavailable' }, 'POST'); setSelected(null); }) }])}>Decline / Refuser</Button>}
+        {selected.status === 'DRIVER_ASSIGNED' && !selected.batchId && <Button secondary onPress={() => AppDialog.alert('ChopASAP', 'Decline this assignment?', [{ text: 'Cancel', style: 'cancel' }, { text: 'Decline', style: 'destructive', onPress: () => run(async () => { await api.delivery(`/assignments/${selected.id}/decline`, { reason: 'Agent unavailable' }, 'POST'); setSelected(null); }) }])}>Decline / Refuser</Button>}
         <Button secondary onPress={() => setIssue(!issue)}>{l.issue}</Button>
         {issue && <><View style={s.row}>{['CUSTOMER_UNAVAILABLE', 'ADDRESS', 'KITCHEN_DELAY', 'PACKAGE', 'PAYMENT', 'SAFETY', 'OTHER'].map(c => <Pressable key={c} onPress={() => setCategory(c)} style={s.chip}><Text style={{ color: c === category ? '#D71920' : '#555' }}>{c.replaceAll('_', ' ')}</Text></Pressable>)}</View><Input label={l.issue} value={description} onChangeText={setDescription} multiline /><Button disabled={busy} onPress={() => run(async () => { await api.delivery(`/assignments/${selected.id}/report-issue`, { category, description }, 'POST'); setIssue(false); setDescription(''); })}>{l.issue}</Button></>}
       </> : <>

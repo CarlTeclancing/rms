@@ -1,3 +1,4 @@
+import { AppDialog, DialogProvider, DialogModal as Modal } from './src/AppDialog';
 import DeliveryPortal from './src/DeliveryPortal';
 import { homeCategoryPresentation } from '../shared/homeFeed';
 import { groupMealsByCategory } from '../shared/mealCategories';
@@ -23,10 +24,8 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   AccessibilityInfo,
-  Alert,
   Animated,
   Image,
-  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -670,7 +669,7 @@ function StatPill({ icon, label, value }) {
 export default function App() {
   const [fontsLoaded, fontError] = useFonts(appFonts);
   if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Image source={require('./assets/auth-cart.png')} style={{ width: 150, height: 101 }} /></View>;
-  return <SafeAreaProvider initialMetrics={initialWindowMetrics}><AppContent /></SafeAreaProvider>;
+  return <SafeAreaProvider initialMetrics={initialWindowMetrics}><DialogProvider><AppContent /></DialogProvider></SafeAreaProvider>;
 }
 
 function AppContent() {
@@ -737,7 +736,7 @@ function AppContent() {
     setRecentMealIds(current => [item.id, ...current.filter(id => id !== item.id)].slice(0, 6));
     api.recordMealView(item.id)
       .then(({ viewCount }) => setItems(current => current.map(meal => meal.id === item.id ? { ...meal, viewCount } : meal)))
-      .catch(() => Alert.alert('ChopASAP', 'Could not update meal view count.'));
+      .catch(() => AppDialog.alert('ChopASAP', 'Could not update meal view count.'));
   };
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutSuccess, setCheckoutSuccess] = useState(null);
@@ -835,7 +834,7 @@ function AppContent() {
   };
   const applyFilters = () => { const min = draftMinPrice.trim() === '' ? null : Number(draftMinPrice); const max = draftMaxPrice.trim() === '' ? null : Number(draftMaxPrice);
     if ( min !== null && max !== null && min > max ) {
-      Alert.alert(
+      AppDialog.alert(
         'Invalid price range',
         'The minimum price cannot be greater than the maximum price.'
       );
@@ -1085,8 +1084,8 @@ function AppContent() {
 
   const submitCustomerLogin = async () => {
     const phone = normalizeCameroonPhone(customerForm.phone);
-    if (!customerForm.name.trim()) return Alert.alert('ChopASAP', 'Enter your name to log in.');
-    if (!phone) return Alert.alert('ChopASAP', PHONE_MESSAGE);
+    if (!customerForm.name.trim()) return AppDialog.alert('ChopASAP', 'Enter your name to log in.');
+    if (!phone) return AppDialog.alert('ChopASAP', PHONE_MESSAGE);
     setSaving(true);
     try {
       const response = await api.customerSession({ name: customerForm.name.trim(), phone });
@@ -1094,7 +1093,7 @@ function AppContent() {
       await refreshApp();
       setTab('home');
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setSaving(false);
     }
@@ -1102,7 +1101,7 @@ function AppContent() {
 
   const submitCustomerRegistration = async () => {
     if (!customerForm.region || !customerForm.city) {
-      return Alert.alert('ChopASAP', 'Select your region and city to create your account.');
+      return AppDialog.alert('ChopASAP', 'Select your region and city to create your account.');
     }
     setSaving(true);
     try {
@@ -1111,7 +1110,7 @@ function AppContent() {
       await refreshApp();
       setTab('home');
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setSaving(false);
     }
@@ -1126,7 +1125,7 @@ function AppContent() {
       setOrdersHasMore(ordersHasMoreRef.current);
       if (response.customer) await saveCustomer(response.customer);
     } catch {
-      Alert.alert('ChopASAP', 'Could not load your order history.');
+      AppDialog.alert('ChopASAP', 'Could not load your order history.');
     }
   };
   const loadMoreOrders = async () => {
@@ -1143,7 +1142,7 @@ function AppContent() {
       ordersHasMoreRef.current = Boolean(response.hasMore);
       setOrdersHasMore(ordersHasMoreRef.current);
     } catch (error) {
-      Alert.alert('ChopASAP', error.message || 'Could not load more orders.');
+      AppDialog.alert('ChopASAP', error.message || 'Could not load more orders.');
     } finally {
       ordersLoadingRef.current = false;
       setLoadingMoreOrders(false);
@@ -1164,7 +1163,7 @@ function AppContent() {
       notificationsHasMoreRef.current = Boolean(response.hasMore);
       setNotificationsHasMore(notificationsHasMoreRef.current);
     } catch (error) {
-      Alert.alert('ChopASAP', error.message || 'Could not load notifications.');
+      AppDialog.alert('ChopASAP', error.message || 'Could not load notifications.');
     } finally {
       notificationsLoadingRef.current = false;
       setLoadingMoreNotifications(false);
@@ -1188,7 +1187,7 @@ function AppContent() {
       setSelectedOrder(updatedOrder);
       setTab('orders');
     } catch (error) {
-      Alert.alert(
+      AppDialog.alert(
         'ChopASAP',
        error.message || 'Unable to open this notification. Please try again.'
       );
@@ -1223,7 +1222,7 @@ function AppContent() {
     setAppMode('driver');
     await AsyncStorage.setItem(appModeKey, 'driver');
     if (driverCode) {
-      await loadDriverRequests(driverCode).catch((error) => Alert.alert('ChopASAP', error.message));
+      await loadDriverRequests(driverCode).catch((error) => AppDialog.alert('ChopASAP', error.message));
     }
   };
 
@@ -1239,7 +1238,7 @@ function AppContent() {
       await AsyncStorage.setItem(appModeKey, 'driver');
       await loadDriverRequests(driverCode);
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setSaving(false);
     }
@@ -1248,7 +1247,7 @@ function AppContent() {
   const updateDriverTracking = async () => {
     if (!selectedDriverOrder?.id) return;
     const { latitude, longitude, status } = driverTrackingUpdates;
-    if (!latitude || !longitude) return Alert.alert('Tracking update', 'Please add both latitude and longitude.');
+    if (!latitude || !longitude) return AppDialog.alert('Tracking update', 'Please add both latitude and longitude.');
     try {
       const updated = await api.updateDriverLocation(driverCode, selectedDriverOrder.id, {
         driverLatitude: Number(latitude),
@@ -1258,9 +1257,9 @@ function AppContent() {
       setSelectedDriverOrder(updated);
       setDriverRequests((current) => current.map((order) => (order.id === updated.id ? updated : order)));
       setDriverDetailOpen(false);
-      Alert.alert('ChopASAP', 'Driver location and status updated.');
+      AppDialog.alert('ChopASAP', 'Driver location and status updated.');
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     }
   };
 
@@ -1277,9 +1276,9 @@ function AppContent() {
     try {
       const updated = await api.acceptDelivery(driverCode, orderId);
       setDriverRequests((current) => current.map((order) => (order.id === updated.id ? updated : order)));
-      Alert.alert('ChopASAP', 'Delivery accepted.');
+      AppDialog.alert('ChopASAP', 'Delivery accepted.');
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setDriverSavingId('');
     }
@@ -1290,9 +1289,9 @@ function AppContent() {
     try {
       const updated = await api.completeDelivery(driverCode, orderId);
       setDriverRequests((current) => current.map((order) => (order.id === updated.id ? updated : order)));
-      Alert.alert('ChopASAP', `Delivered. Commission earned: ${formatMoney(updated.driverCommission || Number(updated.deliveryFee || 0) * 0.5)}`);
+      AppDialog.alert('ChopASAP', `Delivered. Commission earned: ${formatMoney(updated.driverCommission || Number(updated.deliveryFee || 0) * 0.5)}`);
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setDriverSavingId('');
     }
@@ -1341,7 +1340,7 @@ function AppContent() {
         setActiveOrders(refreshed);
       }
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setRefreshing(false);
     }
@@ -1376,14 +1375,14 @@ function AppContent() {
         Animated.timing(rewardBurst, { toValue: 0, duration: 900, useNativeDriver: true })
       ]).start();
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setRewardClaimingId('');
     }
   };
 
   const addToCart = (item, quantity = 1, variationName = '', note = '') => {
-    if (item.isAvailable === false) return Alert.alert('Unavailable', 'This meal is not available right now.');
+    if (item.isAvailable === false) return AppDialog.alert('Unavailable', 'This meal is not available right now.');
     const cartItemId = `${cartKeyFor(item.id, variationName)}:${note.trim()}`;
     const price = mealPrice(item, variationName);
     setCart((current) => {
@@ -1416,29 +1415,29 @@ function AppContent() {
 
   const reopenWhatsApp = async (order) => {
     const url = orderWhatsAppUrl(order, settings.supportPhone);
-    if (!url) return Alert.alert('Order saved', 'WhatsApp is unavailable. You can view your order in Orders.');
-    try { await Linking.openURL(url); } catch { Alert.alert('Order saved', 'WhatsApp could not open. Tap Continue to WhatsApp to try again.'); }
+    if (!url) return AppDialog.alert('Order saved', 'WhatsApp is unavailable. You can view your order in Orders.');
+    try { await Linking.openURL(url); } catch { AppDialog.alert('Order saved', 'WhatsApp could not open. Tap Continue to WhatsApp to try again.'); }
   };
 
   const submitOrder = async () => {
     if (orderSubmittingRef.current) return;
-    if (settings.publicOrdering === false) return Alert.alert('ChopASAP', 'Online ordering is currently unavailable.');
+    if (settings.publicOrdering === false) return AppDialog.alert('ChopASAP', 'Online ordering is currently unavailable.');
     if (!isYaoundeLocation(customer?.region, customer?.city)) {
-      return Alert.alert(
+      return AppDialog.alert(
         'ChopASAP',
         customer?.city
           ? `Online ordering is not available in ${customer.city} yet. Orders from this location will not be processed.`
           : 'Add your region and city to your profile before ordering.'
       );
     }
-    if (!cart.length) return Alert.alert('ChopASAP', t(language, 'emptyCart'));
-    if (fulfillment === 'delivery' && !orderForm.deliveryAddress.trim()) return Alert.alert('ChopASAP', t(language, 'deliveryAddress'));
-    if (orderForm.isGift && (!orderForm.recipientName.trim() || !orderForm.recipientPhone.trim())) return Alert.alert('ChopASAP', t(language, 'orderForLovedOne'));
-    if (orderForm.isGift && fulfillment === 'delivery' && !orderForm.recipientAddress.trim()) return Alert.alert('ChopASAP', t(language, 'recipientAddress'));
+    if (!cart.length) return AppDialog.alert('ChopASAP', t(language, 'emptyCart'));
+    if (fulfillment === 'delivery' && !orderForm.deliveryAddress.trim()) return AppDialog.alert('ChopASAP', t(language, 'deliveryAddress'));
+    if (orderForm.isGift && (!orderForm.recipientName.trim() || !orderForm.recipientPhone.trim())) return AppDialog.alert('ChopASAP', t(language, 'orderForLovedOne'));
+    if (orderForm.isGift && fulfillment === 'delivery' && !orderForm.recipientAddress.trim()) return AppDialog.alert('ChopASAP', t(language, 'recipientAddress'));
     const customerName = customer?.name || orderForm.customerName;
     const customerPhone = customer?.phone || orderForm.customerPhone;
-    if (!customerName?.trim()) return Alert.alert('ChopASAP', t(language, 'name'));
-    if (!customerPhone?.trim()) return Alert.alert('ChopASAP', t(language, 'phone'));
+    if (!customerName?.trim()) return AppDialog.alert('ChopASAP', t(language, 'name'));
+    if (!customerPhone?.trim()) return AppDialog.alert('ChopASAP', t(language, 'phone'));
 
     orderSubmittingRef.current = true;
     let savedOrder = null;
@@ -1490,7 +1489,7 @@ function AppContent() {
       }
       await reopenWhatsApp(order);
     } catch (error) {
-      Alert.alert(savedOrder ? 'Order saved' : 'ChopASAP', savedOrder ? 'Your order is saved. Use Continue to WhatsApp to finalize arrangements.' : error.message);
+      AppDialog.alert(savedOrder ? 'Order saved' : 'ChopASAP', savedOrder ? 'Your order is saved. Use Continue to WhatsApp to finalize arrangements.' : error.message);
     } finally {
       orderSubmittingRef.current = false;
       setSaving(false);
@@ -1499,7 +1498,7 @@ function AppContent() {
 
   const submitReservation = async () => {
     if (!reservationForm.customerName.trim() || !reservationForm.customerPhone.trim() || !reservationForm.reservationAt) {
-      return Alert.alert('ChopASAP', 'Name, phone, and reserve time are required.');
+      return AppDialog.alert('ChopASAP', 'Name, phone, and reserve time are required.');
     }
     setSaving(true);
     try {
@@ -1509,9 +1508,9 @@ function AppContent() {
       });
       setReservationOpen(false);
       setReservationForm(emptyReservationForm);
-      Alert.alert('ChopASAP', 'Reservation request sent.');
+      AppDialog.alert('ChopASAP', 'Reservation request sent.');
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setSaving(false);
     }
@@ -1525,7 +1524,7 @@ function AppContent() {
       const uploaded = await uploadPromotionImage(result.assets[0]);
       setPromotionForm((current) => ({ ...current, imageUrl: uploaded.url }));
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setSaving(false);
     }
@@ -1534,16 +1533,16 @@ function AppContent() {
   const submitPromotion = async () => {
     const required = ['businessName', 'contactName', 'contactPhone', 'title', 'description'];
     if (required.some((key) => !promotionForm[key].trim())) {
-      return Alert.alert('ChopASAP', 'Business, contact, title, and description are required.');
+      return AppDialog.alert('ChopASAP', 'Business, contact, title, and description are required.');
     }
     setSaving(true);
     try {
       await api.submitPromotionRequest(promotionForm);
       setPromotionOpen(false);
       setPromotionForm(emptyPromotionForm);
-      Alert.alert('ChopASAP', 'Promotion request submitted.');
+      AppDialog.alert('ChopASAP', 'Promotion request submitted.');
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setSaving(false);
     }
@@ -1572,7 +1571,7 @@ function AppContent() {
       const updated = await api.updateCustomer(customer.id, { profileImageUrl: uploaded.url });
       await saveCustomer(updated);
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setSaving(false);
     }
@@ -1580,14 +1579,14 @@ function AppContent() {
 
   const updateProfile = async () => {
     if (!customerForm.region || !customerForm.city) {
-      return Alert.alert('ChopASAP', 'Select your region and city.');
+      return AppDialog.alert('ChopASAP', 'Select your region and city.');
     }
     setSaving(true);
     try {
       const updated = await api.updateCustomer(customer.id, customerForm);
       await saveCustomer(updated);
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setSaving(false);
     }
@@ -1858,11 +1857,11 @@ function AppContent() {
               const message = encodeURIComponent(`I would like to request deletion of my ChopASAP account. Registered phone: ${customer.phone || 'please verify with me'}.`);
               Linking.openURL(`https://wa.me/${supportPhone}?text=${message}`).catch(error => {
                 console.warn('Could not open WhatsApp for account deletion request', error);
-                Alert.alert('ChopASAP', `Could not open WhatsApp. Please call ${settings.supportPhone || '+237 671 286 999'} to request account deletion.`);
+                AppDialog.alert('ChopASAP', `Could not open WhatsApp. Please call ${settings.supportPhone || '+237 671 286 999'} to request account deletion.`);
               });
             }}
             onNavigate={(id) => { setProfileOpen(false); if (id === 'notifications') setNotificationsOpen(true); else setTab(id); }}
-            onSwitchAccount={() => Alert.alert('Log out?', 'Your saved orders will remain on your account.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: switchAccount }])}
+            onSwitchAccount={() => AppDialog.alert('Log out?', 'Your saved orders will remain on your account.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: switchAccount }])}
           />
           <PrivacyPolicyModal visible={privacyPolicyOpen} onClose={() => setPrivacyPolicyOpen(false)} />
           <SuccessModal
@@ -1994,7 +1993,7 @@ function AppContent() {
             onClaim={claimReward}
             onClose={() => setRewardOpen(false)}
           />
-          <OrderDetailModal visible={Boolean(selectedOrder)} order={selectedOrder} language={language} onWhatsApp={() => reopenWhatsApp(selectedOrder)} onReorder={() => { const available = (selectedOrder.items || []).map(row => ({ row, meal: items.find(item => item.id === row.menuItemId && item.isAvailable !== false) })).filter(entry => entry.meal); if (!available.length) return Alert.alert('Unavailable', 'These meals are no longer available.'); available.forEach(({ row, meal }) => addToCart(meal, Math.min(99, row.quantity), mealVariations(meal).some(v => v.name === row.variationName) ? row.variationName : '')); setSelectedOrder(null); setCheckoutStep('cart'); setCheckoutOpen(true); }} onClose={() => setSelectedOrder(null)} />
+          <OrderDetailModal visible={Boolean(selectedOrder)} order={selectedOrder} language={language} onWhatsApp={() => reopenWhatsApp(selectedOrder)} onReorder={() => { const available = (selectedOrder.items || []).map(row => ({ row, meal: items.find(item => item.id === row.menuItemId && item.isAvailable !== false) })).filter(entry => entry.meal); if (!available.length) return AppDialog.alert('Unavailable', 'These meals are no longer available.'); available.forEach(({ row, meal }) => addToCart(meal, Math.min(99, row.quantity), mealVariations(meal).some(v => v.name === row.variationName) ? row.variationName : '')); setSelectedOrder(null); setCheckoutStep('cart'); setCheckoutOpen(true); }} onClose={() => setSelectedOrder(null)} />
           <ReservationModal visible={reservationOpen} language={language} form={reservationForm} setForm={setReservationForm} saving={saving} onClose={() => setReservationOpen(false)} onSubmit={submitReservation} />
           <PromotionModal visible={promotionOpen} language={language} form={promotionForm} setForm={setPromotionForm} saving={saving} onPickImage={pickPromotionImage} onClose={() => setPromotionOpen(false)} onSubmit={submitPromotion} />
           </>
@@ -2406,7 +2405,7 @@ function OrderReviewItem({ item, order, language }) {
   const menuItemId = item.menuItemId || item.menuItem?.id;
 
   const submitReview = async () => {
-    if (!menuItemId) return Alert.alert('ChopASAP', 'This meal cannot be reviewed from this order.');
+    if (!menuItemId) return AppDialog.alert('ChopASAP', 'This meal cannot be reviewed from this order.');
     setSaving(true);
     try {
       await api.createMealReview(menuItemId, {
@@ -2417,9 +2416,9 @@ function OrderReviewItem({ item, order, language }) {
       });
       setSubmitted(true);
       setComment('');
-      Alert.alert('ChopASAP', 'Thanks for your review.');
+      AppDialog.alert('ChopASAP', 'Thanks for your review.');
     } catch (error) {
-      Alert.alert('ChopASAP', error.message);
+      AppDialog.alert('ChopASAP', error.message);
     } finally {
       setSaving(false);
     }
@@ -2586,7 +2585,7 @@ function SupportView({ settings, language, onReserve, onPromote }) {
       <Pressable
         style={[styles.supportCard, styles.restaurantProfileCard]}
         accessibilityRole="button"
-        onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurantLocation)}`).catch(() => Alert.alert('ChopASAP', 'Could not open the restaurant location.'))}
+        onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurantLocation)}`).catch(() => AppDialog.alert('ChopASAP', 'Could not open the restaurant location.'))}
       >
         <Image source={logo} style={styles.restaurantLogo} />
         <Text style={styles.supportTitle}>{settings.restaurantName || 'ChopASAP'}</Text>
@@ -2744,7 +2743,7 @@ function PrivacyPolicyModal({ visible, onClose }) {
 }
 
 function CheckoutItem({ item, updateQty }) {
-  const remove = () => Alert.alert('Remove meal?', item.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => updateQty(item.cartItemId, -999) }]);
+  const remove = () => AppDialog.alert('Remove meal?', item.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => updateQty(item.cartItemId, -999) }]);
   return <View style={styles.cartItemNew}>
     <View style={{ flexDirection: 'row', gap: 12 }}><Image source={imageSource(item.imageUrl, fallbackImage)} style={{ width: 72, height: 72, borderRadius: 12 }} /><View style={{ flex: 1 }}><Text style={styles.cardTitle}>{item.name}</Text>{item.variationName ? <Text style={styles.cardCopy}>{item.variationName}</Text> : null}{item.note ? <Text style={styles.cardCopy}>Instructions: {item.note}</Text> : null}<Text style={styles.cardCopy}>{fcfa(item.price)} each</Text><Text style={styles.mealPrice}>{fcfa(item.price * item.quantity)}</Text></View></View>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Pressable accessibilityLabel="Remove meal" style={styles.quantityAction} onPress={remove}><Ionicons name="trash-outline" size={20} color={brandRed} /></Pressable><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Pressable accessibilityLabel="Decrease quantity" style={styles.quantityAction} onPress={() => item.quantity === 1 ? remove() : updateQty(item.cartItemId, -1)}><Ionicons name="remove" size={20} /></Pressable><Text>{item.quantity}</Text><Pressable accessibilityLabel="Increase quantity" style={styles.quantityAction} disabled={item.quantity >= 99} onPress={() => updateQty(item.cartItemId, 1)}><Ionicons name="add" size={20} /></Pressable></View></View>
