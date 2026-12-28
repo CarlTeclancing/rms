@@ -122,6 +122,8 @@ export const api = {
   chopPassPlans: () => request('/choppass/plans?platform=mobile'),
   chopPassQuote: id => request(`/choppass/plans/${id}/quote?platform=mobile`),
   chopPassSubscriptions: () => request('/choppass/subscriptions'),
+  chopPassAddresses: () => request('/choppass/addresses'),
+  createChopPassAddress: data => request('/choppass/addresses', { method: 'POST', body: JSON.stringify(data) }),
   editChopPassDelivery: (subscriptionId, deliveryId, data) => request(`/choppass/subscriptions/${subscriptionId}/deliveries/${deliveryId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   applyChopPassRecurring: (subscriptionId, data) => request(`/choppass/subscriptions/${subscriptionId}/recurring`, { method: 'POST', body: JSON.stringify(data) }),
   createChopPassOrder: data => request('/public/orders', { method: 'POST', body: JSON.stringify(data) }),

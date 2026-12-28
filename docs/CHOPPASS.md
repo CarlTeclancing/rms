@@ -26,17 +26,20 @@ Web and mobile show published plans, eligible meals, schedule choices, an addres
 - `POST /api/public/orders`: existing order route, accepting `{requestId, chopPass: {planId, menuItemId, startDate, deliveryDays, timeWindow, address}}`.
 - `GET|POST /api/admin/choppass/plans`, `PATCH /api/admin/choppass/plans/:id`, `POST /api/admin/choppass/plans/:id/publish|suspend|archive`: plan management.
 - `GET /api/admin/choppass/subscribers`: paginated subscriber list.
+- `GET /api/admin/choppass/subscribers/:id/activity`: administrative subscription activity history.
 - `POST /api/admin/choppass/generate-orders`: generate due fulfillment orders.
 
 ## Known gaps before production rollout
 
 The attached PostgreSQL schema was adapted to the existing Prisma architecture. Its bigint `user_id`, `product_id`, `purchase_order_id`, and address IDs map to the app's text-ID `Customer`, `MenuItem`, `OnlineOrder`, and new `CustomerAddress` records. The existing `OnlineOrderItem` already has order and product foreign keys. Category names use the existing `ChopPassPlan.category` field rather than a duplicate category table. The SQL's 20 plans are seeded as unpublished drafts with no eligible meals; administrators must associate actual food products before publishing. `durationDays` represents a month as 30 days. The schema adds purchased eligible meal snapshots and per-delivery quantity rows, plus database triggers for immutable purchase terms, slot validity, and meal allowances. Existing published plans are backfilled to `PUBLISHED`. No live migration was run.
 
-Customer editing, per-date selection, and atomic recurring preference application are implemented. Pause, skip, a full calendar grid, robust zone verification for arbitrary text addresses, translated ChopPass copy, and database-backed concurrency and workflow regression tests remain unresolved. The mobile and web views use the order endpoint directly rather than the normal cart review. Serverless deployments need a scheduled trigger for generation. Do not publish plans until the migration and these dependencies have been reviewed in staging.
+Assumptions: a delivery agent's shift capacity counts delivery packages, while kitchen capacity counts individual meals. The current service area is Yaoundé; a saved address needs a matching staffed delivery zone before its slot can be booked. Africa/Douala is UTC+01:00 without a seasonal clock change. The 20 seeded plans stay drafts because their eligible `MenuItem` records cannot be inferred from the supplied SQL's example product IDs.
+
+Customer editing, per-date selection, atomic recurring preference application, saved addresses, and navigable week and month calendars are implemented. Pause, skip, robust zone verification for arbitrary text addresses, complete French ChopPass copy, and database-backed concurrency and workflow regression tests remain unresolved. The mobile and web views use the order endpoint directly rather than the normal cart review. Serverless deployments need a scheduled trigger for generation. Do not publish plans until the migration and these dependencies have been reviewed in staging.
 
 ## Verification performed
 
-Prisma schema validation and client generation passed. Backend unit tests passed (54/54) and the web production build passed. The previous Android export passed before the latest multi-meal UI changes; rerun export before release. Database-backed tests and a live delivery-agent run have not yet been completed for this revision.
+Prisma schema validation and client generation passed. Backend unit tests passed (54/54), the web production build passed, and Android Expo export passed after the multi-meal UI changes. The PostgreSQL host was unreachable during the final read-only row check, so the new migrations were not applied or exercised against live data. Database-backed concurrency tests and a live delivery-agent run have not yet been completed.
 
 ## File inventory
 

@@ -10,14 +10,15 @@ import { capacityForSlot } from '../services/chopPassCapacity.service.js';
 
 const router = Router();
 const planInclude = { meals: { include: { menuItem: true } } };
+const publicPlanInclude = { meals: { where: { isActive: true }, include: { menuItem: true } } };
 const publishedFor = req => ({ published: true, state: 'PUBLISHED', ...(req.query.platform === 'mobile' ? { availableOnMobile: true } : { availableOnWeb: true }) });
 
 router.get('/choppass/plans', wrap(async (_req, res) => {
-  res.json(await prisma.chopPassPlan.findMany({ where: publishedFor(_req), include: planInclude, orderBy: [{ featured: 'desc' }, { displayOrder: 'asc' }, { createdAt: 'desc' }] }));
+  res.json(await prisma.chopPassPlan.findMany({ where: publishedFor(_req), include: publicPlanInclude, orderBy: [{ featured: 'desc' }, { displayOrder: 'asc' }, { createdAt: 'desc' }] }));
 }));
 router.get('/choppass/categories', wrap(async (req, res) => res.json((await prisma.chopPassPlan.findMany({ where: publishedFor(req), distinct: ['category'], select: { category: true } })).map(row => row.category))));
 router.get('/choppass/plans/:id', wrap(async (req, res) => {
-  const plan = await prisma.chopPassPlan.findFirst({ where: { id: req.params.id, ...publishedFor(req) }, include: planInclude });
+  const plan = await prisma.chopPassPlan.findFirst({ where: { id: req.params.id, ...publishedFor(req) }, include: publicPlanInclude });
   if (!plan) throw new ApiError(404, 'Plan not found');
   res.json(plan);
 }));
@@ -50,7 +51,7 @@ router.get('/choppass/plans/:id/slots', customerSession, wrap(async (req, res) =
     const time = `${String(hour).padStart(2, '0')}:${minute}`;
     const slot = parseSlot(req.query.date, time);
     const capacity = await capacityForSlot(prisma, plan, slot, address.zone);
-    slots.push({ time, available: capacity.kitchenRemaining > 0 && capacity.deliveryRemaining > 0, ...capacity });
+    slots.push({ time, available: capacity.kitchenRemaining >= plan.mealsPerDelivery && capacity.deliveryRemaining > 0, ...capacity });
   }
   res.json(slots);
 }));
@@ -87,7 +88,8 @@ router.post('/admin/choppass/plans/:id/publish', authenticate, authorize('sales:
   const plan = await prisma.chopPassPlan.findUnique({ where: { id: req.params.id }, include: { meals: { include: { menuItem: true } } } });
   if (!plan) throw new ApiError(404, 'Plan not found');
   if (plan.state === 'ARCHIVED') throw new ApiError(409, 'Archived plans cannot be republished');
-  if (!plan.meals.some(row => row.menuItem.isAvailable)) throw new ApiError(422, 'Associate an available food meal before publishing');
+  if (!plan.meals.some(row => row.isActive && row.menuItem.isAvailable)) throw new ApiError(422, 'Associate an available food meal before publishing');
+  if (Number(plan.rules?.kitchenCapacityPerSlot ?? 20) < plan.mealsPerDelivery) throw new ApiError(422, 'Kitchen capacity must cover meals per delivery');
   res.json(await prisma.chopPassPlan.update({ where: { id: plan.id }, data: { published: true, state: 'PUBLISHED' } }));
 }));
 router.post('/admin/choppass/plans/:id/suspend', authenticate, authorize('sales:write'), wrap(async (req, res) => res.json(await prisma.chopPassPlan.update({ where: { id: req.params.id }, data: { published: false, state: 'SUSPENDED' } }))));
@@ -95,6 +97,11 @@ router.post('/admin/choppass/plans/:id/archive', authenticate, authorize('sales:
 router.get('/admin/choppass/subscribers', authenticate, authorize('sales:read'), wrap(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   res.json(await prisma.chopPassSubscription.findMany({ skip: (page - 1) * 30, take: 30, include: { customer: { select: { name: true, phone: true } }, plan: { select: { name: true } } }, orderBy: { createdAt: 'desc' } }));
+}));
+router.get('/admin/choppass/subscribers/:id/activity', authenticate, authorize('sales:read'), wrap(async (req, res) => {
+  const subscription = await prisma.chopPassSubscription.findUnique({ where: { id: req.params.id }, select: { id: true } });
+  if (!subscription) throw new ApiError(404, 'Subscription not found');
+  res.json(await prisma.chopPassActivity.findMany({ where: { subscriptionId: subscription.id }, include: { actorCustomer: { select: { name: true } }, actorUser: { select: { name: true } } }, orderBy: { createdAt: 'desc' }, take: 200 }));
 }));
 router.post('/admin/choppass/generate-orders', authenticate, authorize('sales:write'), wrap(async (_req, res) => res.json({ orders: await generateDueChopPassOrders() })));
 export default router;

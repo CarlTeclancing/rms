@@ -86,6 +86,7 @@ export const endpoints = {
   suspendChopPassPlan: id => api.post(`/admin/choppass/plans/${id}/suspend`),
   updateChopPassPlan: (id, data) => api.patch(`/admin/choppass/plans/${id}`, data),
   chopPassSubscribers: () => api.get('/admin/choppass/subscribers'),
+  chopPassActivity: id => api.get(`/admin/choppass/subscribers/${id}/activity`),
   generateChopPassOrders: () => api.post('/admin/choppass/generate-orders'),
   chopPassSubscriptions: () => publicApi.get('/choppass/subscriptions'),
   chopPassAddresses: () => publicApi.get('/choppass/addresses'),

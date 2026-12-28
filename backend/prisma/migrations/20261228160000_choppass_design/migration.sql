@@ -1,6 +1,7 @@
 -- Adapted from the supplied bigint-based design to the existing text-ID Prisma schema.
 -- Existing purchased records remain intact; new plans are drafts without eligible meals.
 UPDATE "ChopPassPlan" SET "state" = 'PUBLISHED' WHERE "published" = true;
+ALTER TABLE "ChopPassPlanMeal" ADD COLUMN "isDefault" BOOLEAN NOT NULL DEFAULT false, ADD COLUMN "isActive" BOOLEAN NOT NULL DEFAULT true;
 
 INSERT INTO "ChopPassSubscriptionMeal" ("subscriptionId", "menuItemId", "productName", "isActive")
 SELECT DISTINCT s.id, pm."menuItemId", m.name, true
@@ -47,18 +48,27 @@ total_count bigint;
 delivery_count bigint;
 target_sub text;
 target_delivery text;
+excluded_id text;
 BEGIN
-  target_sub := COALESCE(NEW."subscriptionId", OLD."subscriptionId");
-  target_delivery := COALESCE(NEW."deliveryId", OLD."deliveryId");
+  IF TG_OP = 'DELETE' THEN
+    target_sub := OLD."subscriptionId";
+    target_delivery := OLD."deliveryId";
+  ELSE
+    target_sub := NEW."subscriptionId";
+    target_delivery := NEW."deliveryId";
+  END IF;
   SELECT * INTO sub_row FROM "ChopPassSubscription" WHERE id = target_sub FOR UPDATE;
   SELECT * INTO delivery_row FROM "ChopPassDelivery" WHERE id = target_delivery FOR UPDATE;
   IF delivery_row.id IS NULL OR delivery_row."subscriptionId" <> target_sub THEN RAISE EXCEPTION 'Delivery and subscription do not match'; END IF;
   IF delivery_row.status NOT IN ('HELD','SCHEDULED') OR delivery_row."fulfillmentOrderId" IS NOT NULL THEN RAISE EXCEPTION 'Delivery meals are locked'; END IF;
-  IF TG_OP = 'UPDATE' AND (NEW."deliveryId" <> OLD."deliveryId" OR NEW."subscriptionId" <> OLD."subscriptionId") THEN RAISE EXCEPTION 'Meal selections cannot be transferred'; END IF;
+  IF TG_OP = 'UPDATE' THEN
+    excluded_id := OLD.id;
+    IF NEW."deliveryId" <> OLD."deliveryId" OR NEW."subscriptionId" <> OLD."subscriptionId" THEN RAISE EXCEPTION 'Meal selections cannot be transferred'; END IF;
+  END IF;
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   IF NOT EXISTS (SELECT 1 FROM "ChopPassSubscriptionMeal" WHERE "subscriptionId" = target_sub AND "menuItemId" = NEW."menuItemId" AND "isActive" = true) THEN RAISE EXCEPTION 'Meal is not in purchased catalog'; END IF;
-  SELECT COALESCE(SUM(dm.quantity),0) INTO total_count FROM "ChopPassDeliveryMeal" dm JOIN "ChopPassDelivery" d ON d.id = dm."deliveryId" WHERE dm."subscriptionId" = target_sub AND d.status NOT IN ('CANCELLED','SKIPPED') AND (TG_OP <> 'UPDATE' OR dm.id <> OLD.id);
-  SELECT COALESCE(SUM(quantity),0) INTO delivery_count FROM "ChopPassDeliveryMeal" WHERE "deliveryId" = target_delivery AND (TG_OP <> 'UPDATE' OR id <> OLD.id);
+  SELECT COALESCE(SUM(dm.quantity),0) INTO total_count FROM "ChopPassDeliveryMeal" dm JOIN "ChopPassDelivery" d ON d.id = dm."deliveryId" WHERE dm."subscriptionId" = target_sub AND d.status NOT IN ('CANCELLED','SKIPPED') AND dm.id IS DISTINCT FROM excluded_id;
+  SELECT COALESCE(SUM(quantity),0) INTO delivery_count FROM "ChopPassDeliveryMeal" WHERE "deliveryId" = target_delivery AND id IS DISTINCT FROM excluded_id;
   IF total_count + NEW.quantity > sub_row.allocated THEN RAISE EXCEPTION 'Purchased meal allowance exceeded'; END IF;
   IF delivery_count + NEW.quantity > COALESCE((sub_row."planSnapshot"->>'mealsPerDelivery')::int,1) THEN RAISE EXCEPTION 'Per-delivery meal allowance exceeded'; END IF;
   RETURN NEW;

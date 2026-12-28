@@ -51,13 +51,13 @@ export async function editChopPassDelivery(customerId, subscriptionId, deliveryI
     if (input.recipientPhone && !isCameroonPhone(input.recipientPhone)) throw new ApiError(422, 'Invalid recipient phone');
     const plan = { rules: subscription.planSnapshot.rules };
     if (+slot.startsAt !== +delivery.scheduledAt || address.zone !== delivery.zone) await requireSlotCapacity(tx, plan, slot, address.zone, delivery.id, delivery.meals.reduce((sum, meal) => sum + meal.quantity, 0) || 1);
-    const before = { scheduledAt: delivery.scheduledAt, menuItemId: delivery.menuItemId, addressId: delivery.addressId, recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone };
+    const before = { scheduledAt: delivery.scheduledAt, meals: delivery.meals.map(meal => ({ menuItemId: meal.menuItemId, quantity: meal.quantity })), addressId: delivery.addressId, recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone };
     const updated = await tx.chopPassDelivery.update({ where: { id: delivery.id }, data: { scheduledAt: slot.startsAt, windowEnd: slot.endsAt, menuItemId: selectedMeals?.[0].menuItemId || delivery.menuItemId, addressId: address.id, addressSnapshot: address.line, zone: address.zone, recipientName: input.recipientName === undefined ? delivery.recipientName : String(input.recipientName).slice(0, 100), recipientPhone: input.recipientPhone === undefined ? delivery.recipientPhone : input.recipientPhone } });
     if (selectedMeals) {
       await tx.chopPassDeliveryMeal.deleteMany({ where: { deliveryId: delivery.id } });
       await tx.chopPassDeliveryMeal.createMany({ data: selectedMeals.map(meal => ({ deliveryId: delivery.id, subscriptionId, menuItemId: meal.menuItemId, quantity: meal.quantity, specialInstructions: meal.specialInstructions || null })) });
     }
-    await tx.chopPassActivity.create({ data: { subscriptionId, actorCustomerId: customerId, action: 'DELIVERY_EDITED', before, after: { deliveryId, scheduledAt: updated.scheduledAt, menuItemId: updated.menuItemId, addressId: updated.addressId } } });
+    await tx.chopPassActivity.create({ data: { subscriptionId, actorCustomerId: customerId, action: 'DELIVERY_EDITED', before, after: { deliveryId, scheduledAt: updated.scheduledAt, meals: selectedMeals || delivery.meals.map(meal => ({ menuItemId: meal.menuItemId, quantity: meal.quantity })), addressId: updated.addressId } } });
     return updated;
   }, { timeout: 20000 });
 }
@@ -81,6 +81,11 @@ export async function applyRecurringChopPassPreferences(customerId, subscription
     const cutoff = new Date(input.fromDate || Date.now());
     if (!Number.isFinite(+cutoff)) throw new ApiError(422, 'Invalid start date');
     const deliveries = await tx.chopPassDelivery.findMany({ where: { subscriptionId, status: 'SCHEDULED', fulfillmentOrderId: null, scheduledAt: { gte: cutoff } }, orderBy: { scheduledAt: 'asc' } });
+    if (input.timeSlot) {
+      parseSlot(new Date(Date.now() + 86400000).toISOString().slice(0, 10), input.timeSlot);
+      await tx.chopPassDeliveryPreference.deleteMany({ where: { subscriptionId } });
+      await tx.chopPassDeliveryPreference.createMany({ data: [...new Set(subscription.configuration.deliveryDays || [])].map(dayOfWeek => ({ subscriptionId, dayOfWeek, deliveryTime: input.timeSlot })) });
+    }
     const updated = [];
     for (const delivery of deliveries) {
       await tx.$queryRaw`SELECT id FROM "ChopPassDelivery" WHERE id = ${delivery.id} FOR UPDATE`;
@@ -133,7 +138,7 @@ export async function createChopPassPurchase(req, res) {
     if (existing.customerId !== req.customerSession.sub || saved?.requestFingerprint !== requestFingerprint) throw new ApiError(409, 'Request identifier already used');
     return res.status(200).json(existing);
   }
-  const plan = await prisma.chopPassPlan.findUnique({ where: { id: input.planId }, include: { meals: { include: { menuItem: true } } } });
+  const plan = await prisma.chopPassPlan.findUnique({ where: { id: input.planId }, include: { meals: { where: { isActive: true }, include: { menuItem: true } } } });
   if (!plan?.published || plan.state !== 'PUBLISHED' || !plan.meals.length) throw new ApiError(422, 'This plan is unavailable');
   const customer = await prisma.customer.findUnique({ where: { id: req.customerSession.sub } });
   if (!customer) throw new ApiError(401, 'Sign in again');

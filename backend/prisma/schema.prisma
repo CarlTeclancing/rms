@@ -658,6 +658,8 @@ model ChopPassPlan {
 model ChopPassPlanMeal {
   planId String
   menuItemId String
+  isDefault Boolean @default(false)
+  isActive Boolean @default(true)
   plan ChopPassPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
   menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
   @@id([planId, menuItemId])

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Ticket } from 'lucide-react';
 import { endpoints } from '../services/api.js';
+import ChopPassCalendar from './ChopPassCalendar.jsx';
 
 export default function ChopPass({ customer, language = 'en' }) {
   const [plans, setPlans] = useState([]);
@@ -19,11 +20,11 @@ export default function ChopPass({ customer, language = 'en' }) {
   const [editTime, setEditTime] = useState('');
   const [editMeal, setEditMeal] = useState('');
   const [editAddress, setEditAddress] = useState('');
-  const [view, setView] = useState('week');
   const [selections, setSelections] = useState({});
   const [addresses, setAddresses] = useState([]);
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
+  const [newAddress, setNewAddress] = useState({ label: '', line: '', zone: '' });
   useEffect(() => {
     let live = true;
     endpoints.chopPassPlans().then(({ data }) => { if (live) setPlans(data); }).catch(() => { if (live) setMessage('Could not load plans.'); });
@@ -73,6 +74,12 @@ export default function ChopPass({ customer, language = 'en' }) {
     } catch (error) { setMessage(error.response?.data?.message || 'Could not update future deliveries.'); }
     finally { setBusy(false); }
   };
+  const saveAddress = async event => {
+    event.preventDefault(); setBusy(true); setMessage('');
+    try { const { data } = await endpoints.createChopPassAddress(newAddress); setAddresses([data, ...addresses]); setNewAddress({ label: '', line: '', zone: '' }); setMessage(language === 'fr' ? 'Adresse enregistrée.' : 'Address saved.'); }
+    catch (error) { setMessage(error.response?.data?.message || 'Could not save address.'); }
+    finally { setBusy(false); }
+  };
   const dates = [];
   if (selected && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
     const start = new Date(`${startDate}T00:00:00Z`);
@@ -86,7 +93,8 @@ export default function ChopPass({ customer, language = 'en' }) {
   return <section className="space-y-5">
     <div className="rounded-2xl bg-white p-6"><h1 className="flex items-center gap-2 text-2xl font-black"><Ticket /> ChopPass</h1><p className="mt-1 text-stone-600">Pay once. Chop every day.</p></div>
     {message && <p role="status" className="rounded-xl bg-white p-4 text-sm">{message}</p>}
-    {subscriptions.map(subscription => <div key={subscription.id} className="rounded-2xl bg-white p-5"><h2 className="font-bold">{subscription.planSnapshot.name}</h2><p>{subscription.status} · {subscription.delivered} / {subscription.allocated} meals delivered</p><div className="my-3 flex gap-2"><button className="rounded border px-3 py-1" onClick={() => setView('week')}>Week</button><button className="rounded border px-3 py-1" onClick={() => setView('month')}>Month</button></div><div className="grid gap-2 sm:grid-cols-2">{subscription.deliveries.filter(d => new Date(d.scheduledAt) < new Date(Date.now() + (view === 'week' ? 7 : 31) * 86400000)).map(delivery => <div key={delivery.id} className="rounded-lg border p-3 text-sm"><strong>{new Date(delivery.scheduledAt).toLocaleString(language === 'fr' ? 'fr-CM' : 'en-CM', { timeZone: 'Africa/Douala', dateStyle: 'medium', timeStyle: 'short' })}</strong><p>{delivery.status}</p>{delivery.status === 'SCHEDULED' && <button className="mt-1 underline" onClick={() => { setEditing(delivery.id); setEditTime(new Date(+new Date(delivery.scheduledAt) + 3600000).toISOString().slice(11, 16)); setEditMeal(delivery.menuItemId); setEditAddress(delivery.addressId || ""); }}>Edit delivery</button>}{editing === delivery.id && <div className="mt-2 space-y-2"><input aria-label="Delivery time" type="time" min="10:00" max="18:30" step="1800" className="w-full rounded border p-2" value={editTime} onChange={e => setEditTime(e.target.value)} /><select aria-label="Meal" className="w-full rounded border p-2" value={editMeal} onChange={e => setEditMeal(e.target.value)}>{subscription.planSnapshot.eligibleMealIds?.map(id => <option key={id} value={id}>{plans.flatMap(p => p.meals).find(m => m.menuItemId === id)?.menuItem.name || id}</option>)}</select><select aria-label="Delivery address" className="w-full rounded border p-2" value={editAddress} onChange={e => setEditAddress(e.target.value)}>{addresses.map(a => <option key={a.id} value={a.id}>{a.label}: {a.line}</option>)}</select><button disabled={busy} className="btn-primary" onClick={() => saveDelivery(subscription)}>Save</button><button disabled={busy} className="ml-2 rounded border px-3 py-2" onClick={() => applyFuture(subscription)}>Apply to future deliveries</button></div>}</div>)}</div></div>)}
+    {customer?.id && <form onSubmit={saveAddress} className="grid gap-2 rounded-2xl bg-white p-4 sm:grid-cols-4"><h2 className="sm:col-span-4 font-bold">{language === 'fr' ? 'Ajouter une adresse de livraison' : 'Add delivery address'}</h2><input className="rounded border p-2" aria-label="Address label" placeholder="Home" value={newAddress.label} onChange={e => setNewAddress({ ...newAddress, label: e.target.value })} /><input required className="rounded border p-2" aria-label="Address" placeholder="Street and building" value={newAddress.line} onChange={e => setNewAddress({ ...newAddress, line: e.target.value })} /><input required className="rounded border p-2" aria-label="Delivery zone" placeholder="Delivery zone" value={newAddress.zone} onChange={e => setNewAddress({ ...newAddress, zone: e.target.value })} /><button disabled={busy} className="btn-primary">{language === 'fr' ? 'Enregistrer' : 'Save address'}</button></form>}
+    {subscriptions.map(subscription => <div key={subscription.id} className="rounded-2xl bg-white p-5"><h2 className="font-bold">{subscription.planSnapshot.name}</h2><p>{subscription.status} · {subscription.delivered} / {subscription.allocated} {language === 'fr' ? 'repas livrés' : 'meals delivered'}</p><ChopPassCalendar deliveries={subscription.deliveries} language={language} renderDelivery={delivery => <div className="rounded bg-red-50 p-1"><strong>{new Date(delivery.scheduledAt).toLocaleTimeString(language === 'fr' ? 'fr-CM' : 'en-CM', { timeZone: 'Africa/Douala', hour: '2-digit', minute: '2-digit' })}</strong><p>{delivery.status}</p>{delivery.status === 'SCHEDULED' && <button className="underline" onClick={() => { setEditing(delivery.id); setEditTime(new Date(+new Date(delivery.scheduledAt) + 3600000).toISOString().slice(11, 16)); setEditMeal(delivery.menuItemId); setEditAddress(delivery.addressId || ""); }}>{language === 'fr' ? 'Modifier' : 'Edit'}</button>}{editing === delivery.id && <div className="mt-2 space-y-1"><input aria-label="Delivery time" type="time" min="10:00" max="18:30" step="1800" className="w-full rounded border p-1" value={editTime} onChange={e => setEditTime(e.target.value)} /><select aria-label="Meal" className="w-full rounded border p-1" value={editMeal} onChange={e => setEditMeal(e.target.value)}>{subscription.planSnapshot.eligibleMealIds?.map(id => <option key={id} value={id}>{subscription.planSnapshot.eligibleMeals?.find(meal => meal.id === id)?.name || id}</option>)}</select><select aria-label="Delivery address" className="w-full rounded border p-1" value={editAddress} onChange={e => setEditAddress(e.target.value)}>{addresses.map(a => <option key={a.id} value={a.id}>{a.label}: {a.line}</option>)}</select><button disabled={busy} className="btn-primary" onClick={() => saveDelivery(subscription)}>Save</button><button disabled={busy} className="rounded border px-2 py-1" onClick={() => applyFuture(subscription)}>Apply to future</button></div>}</div>} /></div>)}
     <div className="grid gap-4 sm:grid-cols-2">{plans.map(plan => <article key={plan.id} className="rounded-2xl bg-white p-5 shadow-sm">{plan.imageUrl && <img className="mb-3 h-32 w-full rounded-xl object-cover" src={plan.imageUrl} alt="" loading="lazy" />}<p className="text-xs font-bold text-red-600">{plan.category}</p><h2 className="text-lg font-black">{plan.name}</h2><p className="text-sm text-stone-600">{plan.description}</p><p className="mt-2 font-bold">{Number(plan.price).toLocaleString()} FCFA · {plan.mealCount} meals / {plan.durationDays} days</p><button className="btn-primary mt-3" onClick={() => choose(plan)}>Choose this plan</button></article>)}</div>
     {!plans.length && <p className="rounded-2xl bg-white p-5">No ChopPass plans are available yet.</p>}
     {selected && quote && <p className="rounded-xl bg-white p-4 font-bold">Plan {quote.subtotal.toLocaleString()} FCFA + delivery {quote.deliveryFee.toLocaleString()} FCFA = {quote.total.toLocaleString()} FCFA total</p>}
