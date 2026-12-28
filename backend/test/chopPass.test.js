@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scheduleFor } from '../src/services/chopPass.service.js';
+import { parseSlot, modificationAllowed, buildSchedule } from '../src/services/chopPassSchedule.service.js';
 
 const plan = { mealCount: 3, durationDays: 7, rules: { timeWindows: ['12:00-14:00'], deliveryDays: [1, 3, 5] } };
 const monday = (() => {
@@ -18,4 +19,25 @@ test('ChopPass schedules only permitted days and the purchased meal count', () =
 test('ChopPass rejects unavailable windows and schedules that cannot fit', () => {
   assert.throws(() => scheduleFor(plan, { startDate: monday, deliveryDays: [1], timeWindow: '18:00-20:00' }));
   assert.throws(() => scheduleFor(plan, { startDate: monday, deliveryDays: [1], timeWindow: '12:00-14:00' }));
+});
+
+test('delivery slots use Douala time and end by 19:00', () => {
+  assert.equal(parseSlot('2027-01-04', '10:00').startsAt.toISOString(), '2027-01-04T09:00:00.000Z');
+  assert.equal(parseSlot('2027-01-04', '18:30').endsAt.toISOString(), '2027-01-04T18:00:00.000Z');
+  for (const time of ['09:30', '19:00', '12:15', '25:00']) assert.throws(() => parseSlot('2027-01-04', time));
+});
+
+test('per-date choices preserve the purchased allowance and reject unknown dates', () => {
+  const rows = buildSchedule(plan, { startDate: monday, deliveryDays: [1, 3, 5], timeSlot: '12:00', menuItemId: 'meal-a', selections: [{ date: monday, timeSlot: '12:30', menuItemId: 'meal-b' }] });
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].menuItemId, 'meal-b');
+  assert.equal(rows[1].menuItemId, 'meal-a');
+  assert.throws(() => buildSchedule(plan, { startDate: monday, deliveryDays: [1, 3, 5], timeSlot: '12:00', selections: [{ date: '2099-01-01' }] }));
+});
+
+test('editing rejects dispatched deliveries and expired deadlines', () => {
+  const scheduledAt = new Date(Date.now() + 48 * 3600000);
+  assert.doesNotThrow(() => modificationAllowed({ scheduledAt, status: 'SCHEDULED' }, { rules: { modificationDeadlineHours: 24 } }));
+  assert.throws(() => modificationAllowed({ scheduledAt, status: 'ORDERED', fulfillmentOrderId: 'order' }, { rules: {} }));
+  assert.throws(() => modificationAllowed({ scheduledAt: new Date(Date.now() + 2 * 3600000), status: 'SCHEDULED' }, { rules: { modificationDeadlineHours: 24 } }));
 });

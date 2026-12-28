@@ -9,7 +9,7 @@ import { ApiError } from '../utils/apiError.js';
 import { applyStockDeductions, buildSaleRowsAndDeductions } from '../services/stock.service.js';
 import { emitOrderUpdate } from '../services/realtime.service.js';
 import { canonicalCameroonLocation, isYaoundeLocation, isWithinYaoundeServiceArea } from '../../../shared/cameroonLocations.js';
-import { createChopPassPurchase, activateChopPass, recordChopPassDelivery } from '../services/chopPass.service.js';
+import { createChopPassPurchase, activateChopPass, cancelPendingChopPass, recordChopPassDelivery } from '../services/chopPass.service.js';
 
 const menuInclude = {
   category: true,
@@ -681,6 +681,7 @@ export const updateOnlineOrderStatus = asyncHandler(async (req, res) => {
     if (existing.chopPassPlanId && !['ACCEPTED', 'CANCELLED'].includes(req.body.status)) throw new ApiError(409, 'Confirm or cancel the ChopPass purchase');
     if (existing.chopPassPlanId && existing.status === 'ACCEPTED' && req.body.status === 'CANCELLED') throw new ApiError(409, 'Manage the active subscription before cancelling its purchase order');
     if (existing.chopPassPlanId && req.body.status === 'ACCEPTED') await activateChopPass(tx, existing);
+    if (existing.chopPassPlanId && req.body.status === 'CANCELLED') await cancelPendingChopPass(tx, existing);
     if (existing.subscriptionDeliveryReference && req.body.status === 'DELIVERED') await recordChopPassDelivery(tx, existing);
 
     if (!existing.chopPassPlanId && !existing.subscriptionDeliveryReference) await settleOrderLoyalty(tx, existing, req.body.status);

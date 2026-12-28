@@ -5,7 +5,7 @@ ChopPass uses `OnlineOrder` for purchases and scheduled meal fulfillment. It doe
 ## Deployment
 
 1. Back up the PostgreSQL database.
-2. Deploy the backend code and run `cd backend && npx prisma migrate deploy && npx prisma generate` before accepting ChopPass orders.
+2. Review `backend/prisma/migrations/20261228150000_choppass_schedule/migration.sql` against the attached PostgreSQL schema, then run `cd backend && npx prisma migrate deploy && npx prisma generate` before deploying the new backend code. This migration has been created but has not been applied to the live database.
 3. Deploy the web app and mobile app. No plans are published automatically.
 4. In the admin ChopPass page, create a draft using existing menu meals and delivery windows in `HH:MM-HH:MM` format, then publish it.
 5. Staff must confirm each purchase order in the existing Orders page. A `PENDING` purchase does not grant meals.
@@ -19,18 +19,24 @@ Web and mobile show published plans, eligible meals, schedule choices, an addres
 
 - `GET /api/choppass/plans`, `/categories`, `/plans/:id`, `/plans/:id/quote`: public discovery and current quote.
 - `GET /api/choppass/subscriptions`, `/subscriptions/:id`: customer owned subscriptions with deliveries.
+- `GET|POST /api/choppass/addresses`: customer owned saved delivery addresses.
+- `GET /api/choppass/plans/:id/slots?date=YYYY-MM-DD&addressId=...`: slot capacity for an owned address.
+- `PATCH /api/choppass/subscriptions/:id/deliveries/:deliveryId`: edit one eligible delivery.
+- `POST /api/choppass/subscriptions/:id/recurring`: apply preferences in one transaction to future eligible deliveries.
 - `POST /api/public/orders`: existing order route, accepting `{requestId, chopPass: {planId, menuItemId, startDate, deliveryDays, timeWindow, address}}`.
-- `GET|POST /api/admin/choppass/plans`, `PATCH /api/admin/choppass/plans/:id`, `POST /api/admin/choppass/plans/:id/publish|archive`: plan management.
+- `GET|POST /api/admin/choppass/plans`, `PATCH /api/admin/choppass/plans/:id`, `POST /api/admin/choppass/plans/:id/publish|suspend|archive`: plan management.
 - `GET /api/admin/choppass/subscribers`: paginated subscriber list.
 - `POST /api/admin/choppass/generate-orders`: generate due fulfillment orders.
 
 ## Known gaps before production rollout
 
-The requested scope is larger than this first implementation. Pause, skip, reschedule, renewal, per-date meal changes, gift recipients, detailed entitlement transactions, status history, policy settings, admin analytics, reminders, French translations, and a dedicated calendar are not implemented. The customer screen submits an order directly through the existing order endpoint; it does not yet share the normal cart review UI. Serverless deployments need a scheduled trigger for the generation endpoint. No database-backed end-to-end tests or live delivery-agent run were executed. Do not publish plans until these gaps and the migration have been reviewed in a staging environment.
+The new migration adds owned saved addresses, delivery address and product relations, per-delivery recipient and window fields, plan state, and subscription activity history. Existing published plans are backfilled to `PUBLISHED`. No live migration was run. Existing `Customer.address` remains text because the inspected database has no saved address table. The submitted SQL schema is still pending comparison.
+
+Customer editing, per-date selection, and atomic recurring preference application are implemented. A detailed entitlement ledger, a full calendar grid, robust zone verification for arbitrary text addresses, translated ChopPass copy, and database-backed concurrency and workflow regression tests remain unresolved. The mobile and web views use the order endpoint directly rather than the normal cart review. Serverless deployments need a scheduled trigger for generation. Do not publish plans until the migration and these dependencies have been reviewed in staging.
 
 ## Verification performed
 
-Prisma schema validation and client generation passed. Backend unit tests passed (50/50), the web production build passed, and Android Expo export passed. The Android export verifies bundling, not installation or a device run.
+Prisma schema validation and client generation passed. Backend unit tests passed (53/53), the web production build passed, and Android Expo export passed. Database-backed tests and a live delivery-agent run have not yet been completed for this revision.
 
 ## File inventory
 
