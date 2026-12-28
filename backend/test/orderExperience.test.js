@@ -101,6 +101,7 @@ test('delivered orders award 50 points and increment monthly progress once', asy
   let monthUpdates = 0;
   const tx = {
     $queryRaw: async () => [],
+    chopPassSubscription: { findFirst: async () => null },
     onlineOrder: { update: async ({ data }) => { completionTimestamp = data.loyaltyCompletedAt; } },
     customer: { update: async ({ data }) => { balance += data.points.increment; } },
     customerLoyaltyMonth: { upsert: async () => { monthUpdates++; } }
@@ -110,6 +111,21 @@ test('delivered orders award 50 points and increment monthly progress once', asy
   await settleOrderLoyalty(tx, { ...order, loyaltyCompletedAt: completionTimestamp }, 'DELIVERED');
   assert.equal(balance, 60);
   assert.equal(monthUpdates, 1);
+});
+
+test('active ChopPass members earn double points on delivery', async () => {
+  let awarded = 0;
+  let balance = 0;
+  const tx = {
+    $queryRaw: async () => [],
+    chopPassSubscription: { findFirst: async ({ where }) => { assert.equal(where.status, 'ACTIVE'); return { id: 'pass-1' }; } },
+    onlineOrder: { update: async ({ data }) => { awarded = data.pointsAwarded; } },
+    customer: { update: async ({ data }) => { balance += data.points.increment; } },
+    customerLoyaltyMonth: { upsert: async () => {} }
+  };
+  await settleOrderLoyalty(tx, { id: 'order-1', customerId: 'customer-1', loyaltyCompletedAt: null }, 'DELIVERED', new Date('2026-03-15T12:00:00.000Z'));
+  assert.equal(awarded, 100);
+  assert.equal(balance, 100);
 });
 
 test('orders that are not delivered do not award loyalty points', async () => {

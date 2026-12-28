@@ -30,8 +30,10 @@ export async function settleOrderLoyalty(tx, order, status, now = new Date()) {
   if (!order.customerId) return;
   await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ${order.customerId} FOR UPDATE`;
   if (status === 'DELIVERED' && !order.loyaltyCompletedAt) {
-    await tx.onlineOrder.update({ where: { id: order.id }, data: { loyaltyCompletedAt: now, pointsAwarded: loyaltyRules.pointsPerOrder } });
-    await tx.customer.update({ where: { id: order.customerId }, data: { points: { increment: loyaltyRules.pointsPerOrder } } });
+    const subscribed = await tx.chopPassSubscription.findFirst({ where: { customerId: order.customerId, status: 'ACTIVE', startsAt: { lte: now }, endsAt: { gt: now } }, select: { id: true } });
+    const pointsAwarded = loyaltyRules.pointsPerOrder * (subscribed ? 2 : 1);
+    await tx.onlineOrder.update({ where: { id: order.id }, data: { loyaltyCompletedAt: now, pointsAwarded } });
+    await tx.customer.update({ where: { id: order.customerId }, data: { points: { increment: pointsAwarded } } });
     const month = loyaltyMonth(now).key;
     await tx.customerLoyaltyMonth.upsert({ where: { customerId_month: { customerId: order.customerId, month } }, create: { customerId: order.customerId, month, completedOrders: 1 }, update: { completedOrders: { increment: 1 } } });
   }
