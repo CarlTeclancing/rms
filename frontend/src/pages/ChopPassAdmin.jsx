@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { endpoints } from '../services/api.js';
 
-const blank = { name: '', category: '', description: '', price: '', mealCount: 5, durationDays: 7, mealIds: [], timeWindows: '12:00-14:00' };
+const blank = { name: '', category: '', description: '', price: '', mealCount: 5, mealsPerDelivery: 1, beneficiaries: 1, durationDays: 7, mealIds: [], timeWindows: '12:00-14:00', kitchenCapacityPerSlot: 20, deliveryCapacityPerSlot: 8, modificationDeadlineHours: 12 };
 export default function ChopPassAdmin() {
   const [plans, setPlans] = useState([]);
   const [subscribers, setSubscribers] = useState([]);
@@ -20,7 +20,7 @@ export default function ChopPassAdmin() {
   const create = async event => {
     event.preventDefault(); setBusy(true);
     try {
-      await endpoints.createChopPassPlan({ ...form, price: Number(form.price), mealCount: Number(form.mealCount), durationDays: Number(form.durationDays), rules: { timeWindows: form.timeWindows.split(',').map(x => x.trim()).filter(Boolean), deliveryDays: [0, 1, 2, 3, 4, 5, 6] } });
+      await endpoints.createChopPassPlan({ ...form, price: Number(form.price), mealCount: Number(form.mealCount), mealsPerDelivery: Number(form.mealsPerDelivery), beneficiaries: Number(form.beneficiaries), durationDays: Number(form.durationDays), rules: { timeWindows: form.timeWindows.split(',').map(x => x.trim()).filter(Boolean), deliveryDays: [0, 1, 2, 3, 4, 5, 6], kitchenCapacityPerSlot: Number(form.kitchenCapacityPerSlot), deliveryCapacityPerSlot: Number(form.deliveryCapacityPerSlot), modificationDeadlineHours: Number(form.modificationDeadlineHours) } });
       setForm(blank); toast.success('Draft plan created'); await refresh();
     } catch (error) { toast.error(error.response?.data?.message || 'Could not create plan'); }
     finally { setBusy(false); }
@@ -31,7 +31,7 @@ export default function ChopPassAdmin() {
   };
   const saveDraft = async event => {
     event.preventDefault(); setBusy(true);
-    try { await endpoints.updateChopPassPlan(editingId, { ...form, price: Number(form.price), mealCount: Number(form.mealCount), durationDays: Number(form.durationDays), rules: { timeWindows: form.timeWindows.split(',').map(x => x.trim()).filter(Boolean), deliveryDays: [0, 1, 2, 3, 4, 5, 6] } }); setEditingId(null); setForm(blank); await refresh(); toast.success('Plan updated'); }
+    try { const existing = plans.find(plan => plan.id === editingId); await endpoints.updateChopPassPlan(editingId, { ...form, price: Number(form.price), mealCount: Number(form.mealCount), mealsPerDelivery: Number(form.mealsPerDelivery), beneficiaries: Number(form.beneficiaries), durationDays: Number(form.durationDays), rules: { ...existing.rules, timeWindows: form.timeWindows.split(',').map(x => x.trim()).filter(Boolean), kitchenCapacityPerSlot: Number(form.kitchenCapacityPerSlot), deliveryCapacityPerSlot: Number(form.deliveryCapacityPerSlot), modificationDeadlineHours: Number(form.modificationDeadlineHours) } }); setEditingId(null); setForm(blank); await refresh(); toast.success('Plan updated'); }
     catch (error) { toast.error(error.response?.data?.message || 'Could not update plan'); }
     finally { setBusy(false); }
   };

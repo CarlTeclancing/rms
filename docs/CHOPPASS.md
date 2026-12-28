@@ -5,7 +5,7 @@ ChopPass uses `OnlineOrder` for purchases and scheduled meal fulfillment. It doe
 ## Deployment
 
 1. Back up the PostgreSQL database.
-2. Review `backend/prisma/migrations/20261228150000_choppass_schedule/migration.sql` against the attached PostgreSQL schema, then run `cd backend && npx prisma migrate deploy && npx prisma generate` before deploying the new backend code. This migration has been created but has not been applied to the live database.
+2. Review the three additive migrations `20261228150000_choppass_schedule`, `20261228160000_choppass_design`, and `20261228170000_choppass_draft_plans`, then run `cd backend && npx prisma migrate deploy && npx prisma generate` before deploying the new backend code. These migrations have been created but have not been applied to the live database.
 3. Deploy the web app and mobile app. No plans are published automatically.
 4. In the admin ChopPass page, create a draft using existing menu meals and delivery windows in `HH:MM-HH:MM` format, then publish it.
 5. Staff must confirm each purchase order in the existing Orders page. A `PENDING` purchase does not grant meals.
@@ -30,13 +30,13 @@ Web and mobile show published plans, eligible meals, schedule choices, an addres
 
 ## Known gaps before production rollout
 
-The new migration adds owned saved addresses, delivery address and product relations, per-delivery recipient and window fields, plan state, and subscription activity history. Existing published plans are backfilled to `PUBLISHED`. No live migration was run. Existing `Customer.address` remains text because the inspected database has no saved address table. The submitted SQL schema is still pending comparison.
+The attached PostgreSQL schema was adapted to the existing Prisma architecture. Its bigint `user_id`, `product_id`, `purchase_order_id`, and address IDs map to the app's text-ID `Customer`, `MenuItem`, `OnlineOrder`, and new `CustomerAddress` records. The existing `OnlineOrderItem` already has order and product foreign keys. Category names use the existing `ChopPassPlan.category` field rather than a duplicate category table. The SQL's 20 plans are seeded as unpublished drafts with no eligible meals; administrators must associate actual food products before publishing. `durationDays` represents a month as 30 days. The schema adds purchased eligible meal snapshots and per-delivery quantity rows, plus database triggers for immutable purchase terms, slot validity, and meal allowances. Existing published plans are backfilled to `PUBLISHED`. No live migration was run.
 
-Customer editing, per-date selection, and atomic recurring preference application are implemented. A detailed entitlement ledger, a full calendar grid, robust zone verification for arbitrary text addresses, translated ChopPass copy, and database-backed concurrency and workflow regression tests remain unresolved. The mobile and web views use the order endpoint directly rather than the normal cart review. Serverless deployments need a scheduled trigger for generation. Do not publish plans until the migration and these dependencies have been reviewed in staging.
+Customer editing, per-date selection, and atomic recurring preference application are implemented. Pause, skip, a full calendar grid, robust zone verification for arbitrary text addresses, translated ChopPass copy, and database-backed concurrency and workflow regression tests remain unresolved. The mobile and web views use the order endpoint directly rather than the normal cart review. Serverless deployments need a scheduled trigger for generation. Do not publish plans until the migration and these dependencies have been reviewed in staging.
 
 ## Verification performed
 
-Prisma schema validation and client generation passed. Backend unit tests passed (53/53), the web production build passed, and Android Expo export passed. Database-backed tests and a live delivery-agent run have not yet been completed for this revision.
+Prisma schema validation and client generation passed. Backend unit tests passed (54/54) and the web production build passed. The previous Android export passed before the latest multi-meal UI changes; rerun export before release. Database-backed tests and a live delivery-agent run have not yet been completed for this revision.
 
 ## File inventory
 

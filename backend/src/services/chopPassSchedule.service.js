@@ -52,6 +52,7 @@ export function buildSchedule(plan, input, now = new Date()) {
       const override = byDate.get(overrideKey) || byDate.get(`${key}@`) || {};
       const slot = parseSlot(key, override.timeSlot || baseTime);
       if (!allowedByPlan(plan, slot.time)) throw new ApiError(422, 'Delivery slot is outside this plan’s available windows');
+      if (result.some(row => +row.startsAt === +slot.startsAt)) throw new ApiError(422, 'Choose distinct delivery times for the same date');
       const quantity = Math.min(perDelivery, plan.mealCount - result.reduce((sum, row) => sum + row.quantity, 0));
       const meals = override.meals || input.meals || [{ menuItemId: override.menuItemId || input.menuItemId, quantity }];
       if (!Array.isArray(meals) || !meals.length || meals.some(meal => !meal?.menuItemId || !Number.isInteger(meal.quantity) || meal.quantity < 1) || new Set(meals.map(meal => meal.menuItemId)).size !== meals.length || meals.reduce((sum, meal) => sum + meal.quantity, 0) !== quantity) throw new ApiError(422, 'Meal quantities must match the purchased allowance');
@@ -65,6 +66,6 @@ export function buildSchedule(plan, input, now = new Date()) {
 
 export function modificationAllowed(delivery, snapshot, now = new Date()) {
   if (delivery.status !== 'SCHEDULED' || delivery.fulfillmentOrderId) throw new ApiError(409, 'This delivery can no longer be edited');
-  const hours = Number(snapshot.rules?.modificationDeadlineHours ?? 24);
+  const hours = Number(snapshot.rules?.modificationDeadlineHours ?? 12);
   if (!Number.isInteger(hours) || hours < 0 || +new Date(delivery.scheduledAt) - +now < hours * 3600000) throw new ApiError(409, 'The modification deadline has passed');
 }

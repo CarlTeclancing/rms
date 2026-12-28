@@ -5,11 +5,12 @@ export async function capacityForSlot(tx, plan, slot, zone, excludeDeliveryId = 
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`choppass:${slot.startsAt.toISOString()}`}))`;
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`choppass:${slot.startsAt.toISOString()}:${zone}`}))`;
   }
-  const existing = await tx.chopPassDelivery.count({ where: {
+  const existingRows = await tx.chopPassDelivery.findMany({ where: {
     ...(excludeDeliveryId ? { id: { not: excludeDeliveryId } } : {}),
     scheduledAt: { gte: slot.startsAt, lt: slot.endsAt },
     status: { in: ['HELD', 'SCHEDULED', 'ORDERED'] }
-  } });
+  }, include: { meals: { select: { quantity: true } } } });
+  const existing = existingRows.reduce((sum, row) => sum + (row.meals.length ? row.meals.reduce((n, meal) => n + meal.quantity, 0) : 1), 0);
   const sameZone = await tx.chopPassDelivery.count({ where: {
     ...(excludeDeliveryId ? { id: { not: excludeDeliveryId } } : {}),
     scheduledAt: { gte: slot.startsAt, lt: slot.endsAt }, zone,
@@ -25,8 +26,8 @@ export async function capacityForSlot(tx, plan, slot, zone, excludeDeliveryId = 
   return { kitchenRemaining: Math.max(0, kitchenLimit - existing), deliveryRemaining: Math.max(0, deliveryLimit - sameZone), kitchenLimit, deliveryLimit };
 }
 
-export async function requireSlotCapacity(tx, plan, slot, zone, excludeDeliveryId = null) {
+export async function requireSlotCapacity(tx, plan, slot, zone, excludeDeliveryId = null, quantity = 1) {
   const capacity = await capacityForSlot(tx, plan, slot, zone, excludeDeliveryId, true);
-  if (capacity.kitchenRemaining < 1 || capacity.deliveryRemaining < 1) throw new ApiError(409, 'This delivery slot is full. Choose another 30-minute slot.');
+  if (capacity.kitchenRemaining < quantity || capacity.deliveryRemaining < 1) throw new ApiError(409, 'This delivery slot is full. Choose another 30-minute slot.');
   return capacity;
 }

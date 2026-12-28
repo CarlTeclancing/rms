@@ -652,6 +652,7 @@ model ChopPassPlan {
   updatedAt DateTime @updatedAt
   @@index([published, featured])
   @@index([category, published])
+  @@index([state, displayOrder])
 }
 
 model ChopPassPlanMeal {
@@ -684,6 +685,7 @@ model ChopPassSubscription {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([customerId, status])
+  @@index([planId, status])
 }
 
 model ChopPassDelivery {
@@ -709,6 +711,7 @@ model ChopPassDelivery {
   updatedAt DateTime @updatedAt
   @@unique([subscriptionId, sequence])
   @@index([status, scheduledAt])
+  @@index([subscriptionId, status])
 }
 
 model ChopPassSubscriptionMeal {
