@@ -12,6 +12,7 @@ const Menu = lazy(() => import('./pages/Menu.jsx'));
 const Reviews = lazy(() => import('./pages/Reviews.jsx'));
 const Marketing = lazy(() => import('./pages/Marketing.jsx'));
 const OnlineOrders = lazy(() => import('./pages/OnlineOrders.jsx'));
+const ChopPassAdmin = lazy(() => import('./pages/ChopPassAdmin.jsx'));
 import PublicPortal from './pages/PublicPortal.jsx';
 const Promotions = lazy(() => import('./pages/Promotions.jsx'));
 const Reports = lazy(() => import('./pages/Reports.jsx'));
@@ -38,6 +39,7 @@ export default function App() {
         <Route path="admin" element={<Dashboard />} />
         <Route path="sales" element={<Sales />} />
         <Route path="online-orders" element={<OnlineOrders />} />
+        <Route path="choppass" element={<ChopPassAdmin />} />
         <Route path="history" element={<SalesHistory />} />
         <Route path="debtors" element={<Debtors />} />
         <Route path="menu" element={<Menu />} />

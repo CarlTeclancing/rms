@@ -1,5 +1,6 @@
 import { AppDialog, DialogProvider, DialogModal as Modal } from './src/AppDialog';
 import DeliveryPortal from './src/DeliveryPortal';
+import ChopPass from './src/ChopPass';
 import { homeCategoryPresentation } from '../shared/homeFeed';
 import { groupMealsByCategory } from '../shared/mealCategories';
 import { orderWhatsAppUrl, newOrderRequestId, orderStatusLabels, fcfa } from '../shared/orderExperience';
@@ -1771,7 +1772,7 @@ function AppContent() {
               />
             ) : null}
             {tab === 'home' && recentMealIds.length > 0 ? <View style={styles.section}><Text style={styles.sectionTitle}>Recently viewed</Text><View style={styles.mealGrid}>{recentMealIds.map(id => items.find(item => item.id === id)).filter(Boolean).slice(0, 4).map(item => <MealCard key={item.id} item={item} favorite={favorites.includes(item.id)} onOpen={openMeal} onFavorite={toggleFavorite} />)}</View></View> : null}
-            {tab === 'subscription' ? <View style={styles.section}><Text style={styles.sectionTitle}>{language === 'fr' ? 'Abonnement' : 'Subscription'}</Text><Text>{language === 'fr' ? 'Les abonnements repas ne sont pas encore disponibles.' : 'Meal subscriptions are not available yet.'}</Text></View> : null}
+            {tab === 'subscription' ? <ChopPass customer={customer} language={language} /> : null}
             {tab === 'meals' ? <MealsView title={t(language, 'menu')} items={filteredItems} favorites={favorites} onOpen={openMeal} onFavorite={toggleFavorite} onShare={shareMeal} language={language} /> : null}
             {tab === 'favorites' ? <MealsView title={t(language, 'favorites')} items={favoriteItems} favorites={favorites} onOpen={openMeal} onFavorite={toggleFavorite} onShare={shareMeal} language={language} /> : null}
             {tab === 'orders' ? <OrdersView orders={orders} activeOrders={activeOrders} language={language} statusFilter={orderStatusFilter} onFilter={setOrderStatusFilter} onOpen={setSelectedOrder} hasMore={ordersHasMore} loadingMore={loadingMoreOrders} /> : null}
@@ -3043,6 +3044,7 @@ function BottomTabs({ tab, setTab, language, activeOrderCount = 0, cartCount = 0
   const tabs = [
     ['home', 'home-outline', t(language, 'home')],
     ['meals', 'restaurant-outline', t(language, 'menu')],
+    ['subscription', 'ticket-outline', 'ChopPass'],
     ['cart', 'bag-outline', t(language, 'cart')],
     ['orders', 'receipt-outline', t(language, 'orders')],
     ['account', 'person-outline', t(language, 'account')]

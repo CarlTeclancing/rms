@@ -679,6 +679,7 @@ export const updateOnlineOrderStatus = asyncHandler(async (req, res) => {
     if (!existing.deliveryAgentId && ['DRIVER_ASSIGNED', 'DRIVER_TO_RESTAURANT', 'DRIVER_ARRIVED', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'DRIVER_NEARBY'].includes(req.body.status)) throw new ApiError(409, 'Assign an agent first');
 
     if (existing.chopPassPlanId && !['ACCEPTED', 'CANCELLED'].includes(req.body.status)) throw new ApiError(409, 'Confirm or cancel the ChopPass purchase');
+    if (existing.chopPassPlanId && existing.status === 'ACCEPTED' && req.body.status === 'CANCELLED') throw new ApiError(409, 'Manage the active subscription before cancelling its purchase order');
     if (existing.chopPassPlanId && req.body.status === 'ACCEPTED') await activateChopPass(tx, existing);
     if (existing.subscriptionDeliveryReference && req.body.status === 'DELIVERED') await recordChopPassDelivery(tx, existing);
 

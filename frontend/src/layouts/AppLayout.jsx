@@ -16,6 +16,7 @@ import {
   Settings,
   ShoppingBag,
   ShoppingCart,
+  Ticket,
   Star,
   Users
 } from 'lucide-react';
@@ -29,6 +30,7 @@ const navItems = [
   { to: '/admin', label: 'Dashboard', icon: Home, permissions: ['dashboard:read'] },
   { to: '/sales', label: 'Sales', icon: ShoppingCart, permissions: ['sales:read', 'sales:write'] },
   { to: '/online-orders', label: 'Orders', icon: ShoppingBag, permissions: ['sales:read'] },
+  { to: '/choppass', label: 'ChopPass', icon: Ticket, permissions: ['sales:read'] },
   { to: '/history', label: 'Sales history', icon: History, permissions: ['sales:read', 'reports:read'] },
   { to: '/debtors', label: 'Unpaid balances', icon: CircleDollarSign, permissions: ['debtors:read', 'debtors:write'] },
   { to: '/stock', label: 'Inventory', icon: Boxes, permissions: ['stock:write'] },
@@ -44,7 +46,7 @@ const navItems = [
 ];
 
 const navGroups = [
-  { label: 'Daily operations', paths: ['/admin', '/sales', '/online-orders', '/history'] },
+  { label: 'Daily operations', paths: ['/admin', '/sales', '/online-orders', '/choppass', '/history'] },
   { label: 'Kitchen', paths: ['/menu', '/stock'] },
   { label: 'Finance', paths: ['/debtors', '/expenses', '/reports', '/business-intelligence'] },
   { label: 'Customers', paths: ['/reviews', '/promotions', '/marketing'] },

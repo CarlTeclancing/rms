@@ -12,6 +12,7 @@ export const openApiSpec = {
   tags: [
     { name: 'Auth' },
     { name: 'Public Portal' },
+    { name: 'ChopPass' },
     { name: 'Dashboard' },
     { name: 'Menu' },
     { name: 'Sales' },
@@ -289,6 +290,13 @@ export const openApiSpec = {
     }
   },
   paths: {
+    '/choppass/plans': { get: { tags: ['ChopPass'], summary: 'List published meal plans', responses: { 200: { description: 'Published plans with eligible menu items' } } } },
+    '/choppass/categories': { get: { tags: ['ChopPass'], summary: 'List published plan categories', responses: { 200: { description: 'Categories' } } } },
+    '/choppass/plans/{id}': { get: { tags: ['ChopPass'], summary: 'Get a published plan', parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Plan' } } } },
+    '/choppass/plans/{id}/quote': { get: { tags: ['ChopPass'], summary: 'Get the current plan and delivery fee total', parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Quote in FCFA' } } } },
+    '/choppass/subscriptions': { get: { tags: ['ChopPass'], summary: 'List customer subscriptions', parameters: [{ in: 'header', name: 'X-Customer-Token', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Subscriptions' } } } },
+    '/admin/choppass/plans': { get: { tags: ['ChopPass'], summary: 'List all plans', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Plans' } } }, post: { tags: ['ChopPass'], summary: 'Create a draft plan', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Draft plan' } } } },
+    '/admin/choppass/generate-orders': { post: { tags: ['ChopPass'], summary: 'Generate due fulfillment orders', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Generated orders' } } } },
     '/auth/login': {
       post: {
         tags: ['Auth'],
