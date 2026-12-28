@@ -40,6 +40,7 @@ import {
   Sparkles,
   Star,
   Smartphone,
+  Ticket,
   Trash2,
   Truck,
   Trophy,
@@ -144,7 +145,7 @@ const splashProductsStorageKey = 'chopasap_splash_products';
 const tabs = [
   { id: 'home', label: { en: 'Home', fr: 'Accueil' }, icon: Home },
   { id: 'meals', label: { en: 'Menu', fr: 'Menu' }, icon: Utensils },
-  { id: 'cart', label: { en: 'Cart', fr: 'Panier' }, icon: ShoppingBag },
+  { id: 'subscription', label: { en: 'ChopPass', fr: 'ChopPass' }, icon: Ticket },
   { id: 'orders', label: { en: 'Orders', fr: 'Commandes' }, icon: ClipboardList },
   { id: 'profile', label: { en: 'Account', fr: 'Compte' }, icon: User }
 ];

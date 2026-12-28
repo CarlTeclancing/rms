@@ -3045,7 +3045,6 @@ function BottomTabs({ tab, setTab, language, activeOrderCount = 0, cartCount = 0
     ['home', 'home-outline', t(language, 'home')],
     ['meals', 'restaurant-outline', t(language, 'menu')],
     ['subscription', 'ticket-outline', 'ChopPass'],
-    ['cart', 'bag-outline', t(language, 'cart')],
     ['orders', 'receipt-outline', t(language, 'orders')],
     ['account', 'person-outline', t(language, 'account')]
   ];
