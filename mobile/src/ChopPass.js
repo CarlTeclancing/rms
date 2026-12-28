@@ -28,7 +28,6 @@ export default function ChopPass({ customer, language }) {
   const [editMeal, setEditMeal] = useState('');
   const [selections, setSelections] = useState({});
   const [addresses, setAddresses] = useState([]);
-  const [newAddress, setNewAddress] = useState({ label: '', line: '', zone: '' });
   useEffect(() => {
     let live = true;
     api.chopPassPlans().then(data => { if (live) setPlans(data); }).catch(() => { if (live) setMessage('Could not load ChopPass plans.'); });
@@ -74,12 +73,6 @@ export default function ChopPass({ customer, language }) {
     } catch (error) { setMessage(error.message || 'Could not update future deliveries.'); }
     finally { setBusy(false); }
   };
-  const saveAddress = async () => {
-    setBusy(true);
-    try { const saved = await api.createChopPassAddress(newAddress); setAddresses([saved, ...addresses]); setNewAddress({ label: '', line: '', zone: '' }); setMessage(language === 'fr' ? 'Adresse enregistrée.' : 'Address saved.'); }
-    catch (error) { setMessage(error.message || 'Could not save address.'); }
-    finally { setBusy(false); }
-  };
   const dates = [];
   if (selected && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
     const start = new Date(`${startDate}T00:00:00Z`);
@@ -93,7 +86,6 @@ export default function ChopPass({ customer, language }) {
   return <View style={{ padding: 16 }}>
     <View style={card}><Text style={{ fontSize: 24, fontWeight: '700' }}>🎟 ChopPass</Text><Text>Pay once. Chop every day.</Text></View>
     {!!message && <View style={card}><Text>{message}</Text></View>}
-    {customer?.id && <View style={card}><Text style={{ fontWeight: '700' }}>{language === 'fr' ? 'Ajouter une adresse' : 'Add delivery address'}</Text><TextInput style={field} placeholder="Label" value={newAddress.label} onChangeText={value => setNewAddress({ ...newAddress, label: value })} /><TextInput style={field} placeholder="Street and building" value={newAddress.line} onChangeText={value => setNewAddress({ ...newAddress, line: value })} /><TextInput style={field} placeholder="Delivery zone" value={newAddress.zone} onChangeText={value => setNewAddress({ ...newAddress, zone: value })} /><Pressable disabled={busy || !newAddress.line || !newAddress.zone} onPress={saveAddress} style={{ backgroundColor: red, padding: 10, borderRadius: 8 }}><Text style={{ color: '#fff' }}>Save address</Text></Pressable></View>}
     {subscriptions.map(row => <View key={row.id} style={card}><Text style={{ fontWeight: '700' }}>{row.planSnapshot.name}</Text><Text>{row.status} · {row.delivered}/{row.allocated} {language === 'fr' ? 'repas livrés' : 'meals delivered'}</Text><ChopPassCalendar deliveries={row.deliveries} language={language} renderDelivery={d => <View><Text style={{ fontSize: 10 }}>{new Date(d.scheduledAt).toLocaleTimeString(language === 'fr' ? 'fr-CM' : 'en-CM', { timeZone: 'Africa/Douala', hour: '2-digit', minute: '2-digit' })}</Text><Text style={{ fontSize: 10 }}>{d.status}</Text>{d.status === 'SCHEDULED' && <Pressable onPress={() => { setEditing(d.id); setEditTime(new Date(+new Date(d.scheduledAt) + 3600000).toISOString().slice(11, 16)); setEditAddress(d.addressId || ""); setEditMeal(d.menuItemId); }}><Text style={{ color: red, fontSize: 10 }}>Edit</Text></Pressable>}{editing === d.id && <View><TextInput value={editTime} onChangeText={setEditTime} placeholder="HH:MM" style={field} /><ScrollView horizontal>{row.planSnapshot.eligibleMealIds?.map(id => <Pressable key={id} onPress={() => setEditMeal(id)} style={{ padding: 8, borderWidth: 1, borderColor: editMeal === id ? red : "#ddd" }}><Text>{row.planSnapshot.eligibleMeals?.find(meal => meal.id === id)?.name || id}</Text></Pressable>)}</ScrollView><ScrollView horizontal>{addresses.map(a => <Pressable key={a.id} onPress={() => setEditAddress(a.id)} style={{ padding: 8, borderWidth: 1, borderColor: editAddress === a.id ? red : "#ddd" }}><Text>{a.label}</Text></Pressable>)}</ScrollView><Pressable disabled={busy} onPress={() => saveDelivery(row)} style={{ backgroundColor: red, padding: 8 }}><Text style={{ color: '#fff' }}>Save</Text></Pressable><Pressable disabled={busy} onPress={() => applyFuture(row)} style={{ padding: 8 }}><Text style={{ color: red }}>Apply to future</Text></Pressable></View>}</View>} /></View>)}
     {plans.map(plan => <View key={plan.id} style={card}><Text style={{ color: red }}>{plan.category}</Text><Text style={{ fontSize: 18, fontWeight: '700' }}>{plan.name}</Text><Text>{plan.description}</Text><Text>{Number(plan.price).toLocaleString()} FCFA · {plan.mealCount} meals / {plan.durationDays} days</Text><Pressable onPress={() => choose(plan)} style={{ backgroundColor: red, borderRadius: 8, padding: 12, marginTop: 12 }}><Text style={{ color: '#fff', textAlign: 'center' }}>Choose this plan</Text></Pressable></View>)}
     {!plans.length && <View style={card}><Text>No ChopPass plans are available yet.</Text></View>}

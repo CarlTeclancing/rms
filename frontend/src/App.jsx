@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Loading } from './components/Loading.jsx';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { AppLayout } from './layouts/AppLayout.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
@@ -27,6 +27,11 @@ function ProtectedRoute() {
   return isAuthenticated ? <AppLayout /> : <Navigate to="/login" replace />;
 }
 
+function SharedMealRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/?meal=${encodeURIComponent(id || '')}`} replace />;
+}
+
 export default function App() {
   const { isAuthenticated } = useAuth();
 
@@ -35,6 +40,7 @@ export default function App() {
       <Route path="/" element={<PublicPortal />} />
       <Route path="/login" element={isAuthenticated ? <Navigate to="/admin" replace /> : <Login />} />
       <Route path="/portal" element={<PublicPortal />} />
+      <Route path="/share/meal/:id" element={<SharedMealRedirect />} />
       <Route element={<ProtectedRoute />}>
         <Route path="admin" element={<Dashboard />} />
         <Route path="sales" element={<Sales />} />

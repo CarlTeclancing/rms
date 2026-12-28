@@ -34,7 +34,7 @@ export default function LoyaltyCard({ customer, usePoints, setUsePoints, useMont
       <p className="text-sm">{available ? 'Your 2,000 FCFA meal reward + free delivery is ready.' : fresh && loyalty.monthlyRewardUsed ? 'Monthly reward used or reserved on an order.' : 'Complete 10 orders to unlock up to 2,000 FCFA off your next order + free delivery.'}</p>
       <p className="text-xs text-stone-600">One reward per calendar month. Use it before month-end (Cameroon time). Pay any meal amount above 2,000 FCFA.</p>
       <p className="text-sm font-semibold">{balance} points = {fcfa(balance)}</p>
-      <p className="text-xs text-stone-600">Earn 50 points per completed order. Redeem from a balance of 1,000 points against meals or delivery. Points carry over each month.</p>
+      <p className="text-xs text-stone-600">Earn 50 points per delivered order, or 100 with an active ChopPass. Redeem from a balance of 1,000 points against meals or delivery. Points carry over each month.</p>
       {setUsePoints && <>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={Boolean(useMonthlyReward && available)} disabled={disabled || !available} onChange={event => setUseMonthlyReward(event.target.checked)} />Use monthly meal + delivery reward</label>
         <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={Boolean(usePoints && balance >= loyaltyRules.minimumRedemption)} disabled={disabled || balance < loyaltyRules.minimumRedemption} onChange={event => setUsePoints(event.target.checked)} />Use points ({pricing?.pointsRedeemed || 0} applied)</label>

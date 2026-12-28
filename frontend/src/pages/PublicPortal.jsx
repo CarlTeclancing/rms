@@ -1240,6 +1240,7 @@ export default function PublicPortal() {
     window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
   ));
   const [flashSaleOpen, setFlashSaleOpen] = useState(false);
+  const [chopPassInviteOpen, setChopPassInviteOpen] = useState(false);
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
   const [rewardPanelOpen, setRewardPanelOpen] = useState(false);
   const [profileTab, setProfileTab] = useState('referral');
@@ -1317,6 +1318,16 @@ export default function PublicPortal() {
   }, [customer, loading, activeTab]);
   const customerRank = rewardRank(customer?.points);
   const referralLink = customer?.referralCode ? `${window.location.origin}${window.location.pathname}?ref=${customer.referralCode}` : '';
+
+  useEffect(() => {
+    let live = true;
+    if (new URLSearchParams(window.location.search).has('meal')) return undefined;
+    if (!customer?.id) { setChopPassInviteOpen(true); return () => { live = false; }; }
+    endpoints.chopPassSubscriptions().then(({ data }) => {
+      if (live) setChopPassInviteOpen(!data.some(row => row.status === 'ACTIVE' && new Date(row.endsAt) > new Date()));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [customer?.id]);
 
   useEffect(() => {
     const products = menuSplashProducts(items);
@@ -1845,7 +1856,7 @@ export default function PublicPortal() {
   };
 
   const shareMeal = async (item) => {
-    const url = `${window.location.origin}/share/meal/${encodeURIComponent(item.id)}`;
+    const url = `${window.location.origin}/?meal=${encodeURIComponent(item.id)}`;
     const text = `Order ${item.name} on ChopASAP`;
     if (!navigator.share) {
       if (!navigator.clipboard?.writeText) return toast.error('Sharing is not available in this browser');
@@ -2199,6 +2210,7 @@ export default function PublicPortal() {
     <div style={{ '--brand': tokens.colors.primary, '--header-height': `${headerHeight}px`, '--background': '#F8F9FB', '--ink': '#171B25', '--muted': tokens.colors.muted, '--border': '#E5E7EB' }} className="buyer-platform min-h-screen bg-[#F8F9FB] text-stone-950">
       <div className="mx-auto min-h-screen max-w-7xl bg-[#F8F9FB]">
         <LanguagePrompt open={languagePromptOpen} language={language} onChoose={chooseLanguage} />
+        {chopPassInviteOpen && !languagePromptOpen && !flashSaleOpen && <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 p-4"><section role="dialog" aria-modal="true" aria-labelledby="choppass-invite-title" className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl"><button className="ml-auto block rounded-full px-2 text-xl" aria-label="Close ChopPass offer" onClick={() => setChopPassInviteOpen(false)}>×</button><div className="mb-3 text-4xl">🎟️</div><h2 id="choppass-invite-title" className="text-xl font-black">{language === 'fr' ? 'Gagnez 2 fois plus de points' : 'Earn 2× loyalty points'}</h2><p className="mt-2 text-sm text-stone-600">{language === 'fr' ? 'Les abonnés ChopPass gagnent le double de points sur les commandes livrées pendant leur abonnement.' : 'ChopPass members earn double points on orders delivered during an active subscription.'}</p><button className="btn-primary mt-5 w-full" onClick={() => { setChopPassInviteOpen(false); setActiveTab('subscription'); }}>{language === 'fr' ? "S'abonner maintenant" : 'Subscribe now'}</button></section></div>}
         {installOverlays}
         <header ref={headerRef} className="buyer-header">
           {isFocusedPage ? (

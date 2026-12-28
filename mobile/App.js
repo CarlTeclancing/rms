@@ -751,6 +751,7 @@ function AppContent() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [privacyPolicyOpen, setPrivacyPolicyOpen] = useState(false);
   const [flashSaleOpen, setFlashSaleOpen] = useState(false);
+  const [chopPassInviteOpen, setChopPassInviteOpen] = useState(false);
   const [fulfillment, setFulfillment] = useState('delivery');
   const [orderForm, setOrderForm] = useState({ customerName: '', customerPhone: '', customerEmail: '', deliveryAddress: '', deliveryNote: '', isGift: false, recipientName: '', recipientPhone: '', recipientAddress: '' });
   const [reservationForm, setReservationForm] = useState(emptyReservationForm);
@@ -1353,7 +1354,7 @@ function AppContent() {
   const shareMeal = async (item) => {
     await Share.share({
       title: item.name,
-      message: `Order ${item.name} on ChopASAP: ${portalUrl}/share/meal/${encodeURIComponent(item.id)}`
+      message: `Order ${item.name} on ChopASAP: ${portalUrl}/?meal=${encodeURIComponent(item.id)}`
     });
   };
 
@@ -1610,6 +1611,15 @@ function AppContent() {
     setProfileOpen(false);
     setCustomerForm({ name: '', phone: '', email: '', address: '', region: '', city: '', profileImageUrl: '', referralCode: '' });
   };
+
+  useEffect(() => {
+    let live = true;
+    if (loading || !customer?.id || appMode !== 'customer') return undefined;
+    api.chopPassSubscriptions().then(rows => {
+      if (live) setChopPassInviteOpen(!rows.some(row => row.status === 'ACTIVE' && new Date(row.endsAt) > new Date()));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [loading, customer?.id, appMode]);
 
   if (loading) return customer ? <MealSkeleton /> : <AuthSplash />;
 
@@ -1984,6 +1994,7 @@ function AppContent() {
             </SafeAreaView>
           </Modal>
           <FlashSaleModal visible={flashSaleOpen} code={flashSale} onClose={dismissFlashSale} onShare={shareFlashSale} />
+          <Modal visible={chopPassInviteOpen && !languagePrompt && !flashSaleOpen} transparent animationType="fade" onRequestClose={() => setChopPassInviteOpen(false)}><View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 24 }}><View style={{ backgroundColor: '#fff', borderRadius: 24, padding: 24, alignItems: 'center' }}><Pressable accessibilityLabel="Close ChopPass offer" onPress={() => setChopPassInviteOpen(false)} style={{ alignSelf: 'flex-end', padding: 4 }}><Text style={{ fontSize: 24 }}>×</Text></Pressable><Text style={{ fontSize: 38 }}>🎟️</Text><Text style={{ fontSize: 22, fontWeight: '700', textAlign: 'center', marginTop: 8 }}>{language === 'fr' ? 'Gagnez 2 fois plus de points' : 'Earn 2× loyalty points'}</Text><Text style={{ textAlign: 'center', marginTop: 10, color: '#555' }}>{language === 'fr' ? 'Les abonnés ChopPass gagnent le double de points sur les commandes livrées pendant leur abonnement.' : 'ChopPass members earn double points on orders delivered during an active subscription.'}</Text><Pressable onPress={() => { setChopPassInviteOpen(false); setTab('subscription'); }} style={{ backgroundColor: brandRed, borderRadius: 12, padding: 14, marginTop: 20, width: '100%' }}><Text style={{ color: '#fff', textAlign: 'center', fontWeight: '700' }}>{language === 'fr' ? "S'abonner maintenant" : 'Subscribe now'}</Text></Pressable></View></View></Modal>
           <RewardModal
             visible={rewardOpen}
             rewards={marketing.floatingRewards || []}
