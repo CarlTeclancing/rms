@@ -203,6 +203,7 @@ model Customer {
   referredBy      Customer?     @relation("CustomerReferrals", fields: [referredById], references: [id], onDelete: SetNull)
   referrals       Customer[]    @relation("CustomerReferrals")
   onlineOrders    OnlineOrder[]
+  chopPassSubscriptions ChopPassSubscription[]
   rewardClaims    CustomerRewardClaim[]
   loyaltyMonths   CustomerLoyaltyMonth[]
   createdAt       DateTime      @default(now())
@@ -262,6 +263,7 @@ model MenuItem {
   saleItems         SaleItem[]
   onlineOrderItems  OnlineOrderItem[]
   reviews           MealReview[]
+  chopPassPlans     ChopPassPlanMeal[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 }
@@ -415,6 +417,11 @@ model OnlineOrder {
   subscriptionReference String?
   subscriptionPeriodReference String?
   subscriptionDeliveryReference String? @unique
+  chopPassPlanId String?
+  chopPassPlan ChopPassPlan? @relation(fields: [chopPassPlanId], references: [id], onDelete: Restrict)
+  chopPassConfiguration Json?
+  chopPassSubscription ChopPassSubscription? @relation("ChopPassPurchase")
+  chopPassFulfillment ChopPassDelivery? @relation("ChopPassFulfillment")
   batchId String?
   batch DeliveryBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
   stopPosition Int?
@@ -601,6 +608,73 @@ model OnlineOrderItem {
   quantity      Int
   unitPrice     Decimal     @db.Decimal(10, 2)
   total         Decimal     @db.Decimal(10, 2)
+}
+
+model ChopPassPlan {
+  id String @id @default(cuid())
+  name String
+  description String?
+  imageUrl String?
+  category String
+  price Decimal @db.Decimal(10, 2)
+  mealCount Int
+  durationDays Int
+  featured Boolean @default(false)
+  published Boolean @default(false)
+  version Int @default(1)
+  rules Json @default("{}")
+  meals ChopPassPlanMeal[]
+  orders OnlineOrder[]
+  subscriptions ChopPassSubscription[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([published, featured])
+  @@index([category, published])
+}
+
+model ChopPassPlanMeal {
+  planId String
+  menuItemId String
+  plan ChopPassPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  @@id([planId, menuItemId])
+}
+
+model ChopPassSubscription {
+  id String @id @default(cuid())
+  purchaseOrderId String @unique
+  purchaseOrder OnlineOrder @relation("ChopPassPurchase", fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  planId String
+  plan ChopPassPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  planSnapshot Json
+  configuration Json
+  status String @default("ACTIVE")
+  startsAt DateTime
+  endsAt DateTime
+  allocated Int
+  delivered Int @default(0)
+  deliveries ChopPassDelivery[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([customerId, status])
+}
+
+model ChopPassDelivery {
+  id String @id @default(cuid())
+  subscriptionId String
+  subscription ChopPassSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  sequence Int
+  scheduledAt DateTime
+  menuItemId String
+  status String @default("SCHEDULED")
+  fulfillmentOrderId String? @unique
+  fulfillmentOrder OnlineOrder? @relation("ChopPassFulfillment", fields: [fulfillmentOrderId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([subscriptionId, sequence])
+  @@index([status, scheduledAt])
 }
 
 model Reservation {

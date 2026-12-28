@@ -5,6 +5,7 @@ import { settleOrderLoyalty } from './loyalty.service.js';
 import { config, audit } from './deliveryAccess.service.js';
 import { terminal, assertTransition, agentOrder, money, dateRange } from './deliveryPolicy.js';
 import { createOrderTrackingEvent } from '../controllers/public.controller.js';
+import { recordChopPassDelivery } from './chopPass.service.js';
 
 export const orderInclude = { items: { include: { menuItem: true } }, trackingEvents: { orderBy: { createdAt: 'asc' } } };
 export async function lockAgent(tx, id) {
@@ -37,6 +38,7 @@ export async function ledgerTotals(tx, agentId) {
 export async function assign(tx, orderId, agentId, actorId, input = {}) {
   const agent = await lockAgent(tx, agentId);
   const order = await lockOrder(tx, orderId);
+  if (order.chopPassPlanId) throw new ApiError(409, 'ChopPass purchase orders are not dispatched');
   const settings = await config(tx);
   if (!settings.newAssignments) throw new ApiError(409, 'New assignments are disabled');
   if (agent.accountStatus !== 'ACTIVE') throw new ApiError(409, 'Activate the agent before dispatch');
@@ -56,7 +58,7 @@ export async function assign(tx, orderId, agentId, actorId, input = {}) {
     const shift = await tx.deliveryShift.findFirst({ where: { agentId, startsAt: { lte: scheduledAt }, endsAt: { gte: input.windowEnd ? new Date(input.windowEnd) : scheduledAt }, ...(zone ? { zone } : {}) } });
     if (!shift) throw new ApiError(409, 'Schedule a shift covering this delivery window first');
   }
-  if (order.subscriptionReference) throw new ApiError(409, 'Subscription provider is not connected; dispatch is disabled');
+  if (order.subscriptionReference && !order.subscriptionDeliveryReference) throw new ApiError(409, 'Unknown subscription delivery');
   const commission = agent.compensationPerDelivery ?? Number(order.deliveryFee) * 0.5;
   const updated = await tx.onlineOrder.update({ where: { id: orderId }, data: {
     deliveryAgentId: agentId, driverName: agent.name, driverPhone: agent.phone, driverPhotoUrl: agent.photoUrl, vehicleInfo: agent.vehicleInfo,
@@ -85,7 +87,7 @@ export async function transition(agentId, orderId, next, input = {}) {
     }
     if (next === 'DELIVERED') {
       const settings = await config(tx);
-      if (order.subscriptionReference) throw new ApiError(409, 'Subscription entitlement provider is not connected');
+      if (order.subscriptionReference && !order.subscriptionDeliveryReference) throw new ApiError(409, 'Unknown subscription delivery');
       if (settings.requirePin && (!order.deliveryPin || order.proofAttempts >= 5 || String(input.pin || '') !== order.deliveryPin)) {
         await tx.onlineOrder.update({ where: { id: orderId }, data: { proofAttempts: { increment: 1 } } });
         return { proofError: true };
@@ -94,7 +96,8 @@ export async function transition(agentId, orderId, next, input = {}) {
       const collected = money(input.cashCollected ?? 0);
       if (collected !== Number(order.cashDue)) throw new ApiError(422, `Collect exactly ${order.cashDue} XAF or report a payment issue`);
       if (order.paymentStatus === 'PREPAID' && collected) throw new ApiError(422, 'Do not collect cash for prepaid deliveries');
-      await settleOrderLoyalty(tx, order, 'DELIVERED');
+      if (order.subscriptionDeliveryReference) await recordChopPassDelivery(tx, order);
+      else await settleOrderLoyalty(tx, order, 'DELIVERED');
       await tx.deliveryLedger.create({ data: { reference: `earning:${orderId}`, agentId, orderId, type: 'EARNING', amount: order.driverCommission || 0, actorId: agent.userId } });
       if (collected) await tx.deliveryLedger.create({ data: { reference: `cash:${orderId}`, agentId, orderId, type: 'CASH_COLLECTION', amount: collected, actorId: agent.userId } });
       await notifyAgent(tx, agentId, order, 'Delivery compensation recorded');

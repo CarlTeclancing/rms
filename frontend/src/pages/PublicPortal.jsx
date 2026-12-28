@@ -55,6 +55,7 @@ import BuyerAuth, { BuyerSplash } from '../components/BuyerAuth.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { Loading } from '../components/Loading.jsx';
 import LoyaltyCard from '../components/LoyaltyCard.jsx';
+import ChopPass from '../components/ChopPass.jsx';
 import { endpoints } from '../services/api.js';
 const currency = fcfa;
 import { useApi } from '../hooks/useApi.js';
@@ -2356,7 +2357,7 @@ export default function PublicPortal() {
               </section>
             ) : null}
 
-            {activeTab === 'subscription' ? <section className="rounded-2xl bg-white p-6"><h2 className="text-xl font-bold">{language === 'fr' ? 'Abonnement' : 'Subscription'}</h2><p className="mt-2 text-stone-600">{language === 'fr' ? 'Les abonnements repas ne sont pas encore disponibles.' : 'Meal subscriptions are not available yet.'}</p></section> : null}
+            {activeTab === 'subscription' ? <ChopPass customer={customer} language={language} /> : null}
             {activeTab === 'meals' ? (
               <section>
                 <h1 className="text-2xl font-black">Menu</h1>

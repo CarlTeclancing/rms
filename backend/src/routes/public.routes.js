@@ -70,10 +70,10 @@ router.post(
   '/public/orders',
   customerSession,
   [
-    body('customerName').notEmpty(),
-    body('customerPhone').custom(isCameroonPhone).withMessage(PHONE_MESSAGE),
-    body('deliveryAddress').notEmpty(),
-    body('items').isArray({ min: 1 }),
+    body('customerName').if((_, { req }) => !req.body.chopPass).notEmpty(),
+    body('customerPhone').if((_, { req }) => !req.body.chopPass).custom(isCameroonPhone).withMessage(PHONE_MESSAGE),
+    body('deliveryAddress').if((_, { req }) => !req.body.chopPass).notEmpty(),
+    body('items').if((_, { req }) => !req.body.chopPass).isArray({ min: 1 }),
     validate
   ],
   createOnlineOrder

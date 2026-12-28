@@ -9,6 +9,7 @@ import { ApiError } from '../utils/apiError.js';
 import { applyStockDeductions, buildSaleRowsAndDeductions } from '../services/stock.service.js';
 import { emitOrderUpdate } from '../services/realtime.service.js';
 import { canonicalCameroonLocation, isYaoundeLocation, isWithinYaoundeServiceArea } from '../../../shared/cameroonLocations.js';
+import { createChopPassPurchase, activateChopPass, recordChopPassDelivery } from '../services/chopPass.service.js';
 
 const menuInclude = {
   category: true,
@@ -309,6 +310,7 @@ export const createMealReview = asyncHandler(async (req, res) => {
 });
 
 export const createOnlineOrder = asyncHandler(async (req, res) => {
+  if (req.body.chopPass) return createChopPassPurchase(req, res);
   validateOrderInput(req.body);
   if (req.customerSession.phone !== cleanPhone(req.body.customerPhone)) throw new ApiError(403, 'Order phone must match your account');
   const { orderNo, fingerprint } = orderIdentity(req.body);
@@ -676,7 +678,11 @@ export const updateOnlineOrderStatus = asyncHandler(async (req, res) => {
     if (existing.deliveryAgentId && !String(req.body.message || '').trim()) throw new ApiError(422, 'An administrative reason is required');
     if (!existing.deliveryAgentId && ['DRIVER_ASSIGNED', 'DRIVER_TO_RESTAURANT', 'DRIVER_ARRIVED', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'DRIVER_NEARBY'].includes(req.body.status)) throw new ApiError(409, 'Assign an agent first');
 
-    await settleOrderLoyalty(tx, existing, req.body.status);
+    if (existing.chopPassPlanId && !['ACCEPTED', 'CANCELLED'].includes(req.body.status)) throw new ApiError(409, 'Confirm or cancel the ChopPass purchase');
+    if (existing.chopPassPlanId && req.body.status === 'ACCEPTED') await activateChopPass(tx, existing);
+    if (existing.subscriptionDeliveryReference && req.body.status === 'DELIVERED') await recordChopPassDelivery(tx, existing);
+
+    if (!existing.chopPassPlanId && !existing.subscriptionDeliveryReference) await settleOrderLoyalty(tx, existing, req.body.status);
 
     const updated = await tx.onlineOrder.update({
       where: { id: req.params.id },
