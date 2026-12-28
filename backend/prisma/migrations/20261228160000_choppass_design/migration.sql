@@ -105,9 +105,6 @@ END $$;
 CREATE TRIGGER choppass_validate_delivery_slot BEFORE INSERT OR UPDATE ON "ChopPassDelivery"
 FOR EACH ROW EXECUTE FUNCTION choppass_validate_delivery_slot();
 
-REVOKE ALL ON "ChopPassPlan", "ChopPassPlanMeal", "ChopPassSubscription", "ChopPassDelivery",
-  "ChopPassSubscriptionMeal", "ChopPassDeliveryMeal", "ChopPassDeliveryPreference", "ChopPassActivity", "CustomerAddress" FROM PUBLIC;
-
 CREATE INDEX "ChopPassPlan_state_displayOrder_idx" ON "ChopPassPlan"(state, "displayOrder");
 CREATE INDEX "ChopPassSubscription_planId_status_idx" ON "ChopPassSubscription"("planId", status);
 CREATE INDEX "ChopPassDelivery_subscriptionId_status_idx" ON "ChopPassDelivery"("subscriptionId", status);
